@@ -127,100 +127,124 @@ fun ChatScreen(
             }
         )
 
-        // Pre-chequeo rápido colapsable
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-            )
-        ) {
-            Column(modifier = Modifier.padding(10.dp)) {
+        // Pre-chequeo rápido: barra fina cuando ya está confirmado, tarjeta completa al editar o al iniciar el día
+        val symCount = state.openSymptoms.size
+        val symText = if (symCount > 0) " • $symCount molestia(s)" else ""
+        if (!showCheckIn) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 2.dp)
+                    .clickable { showCheckIn = true },
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                shape = RoundedCornerShape(10.dp)
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val symCount = state.openSymptoms.size
-                    val symText = if (symCount > 0) " • $symCount molestia(s)" else ""
                     Text(
-                        text = "Estado hoy: Energía ${state.checkIn.energyLevel}/5 • ${state.checkIn.availableMinutes} min$symText",
-                        style = MaterialTheme.typography.labelLarge
+                        text = "Estado hoy: ⚡ ${state.checkIn.energyLevel}/5 • ${state.checkIn.availableMinutes} min$symText",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = { showCheckIn = !showCheckIn }) {
-                        Icon(
-                            if (showCheckIn) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = "Desplegar pre-chequeo"
-                        )
-                    }
+                    Text(
+                        text = "Editar",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
-                AnimatedVisibility(visible = showCheckIn) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Energía (1–5)", style = MaterialTheme.typography.labelMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            (1..5).forEach { level ->
-                                FilterChip(
-                                    selected = state.checkIn.energyLevel == level,
-                                    onClick = { viewModel.updateEnergy(level) },
-                                    label = { Text("$level") }
-                                )
-                            }
-                        }
-                        Text("Tiempo disponible", style = MaterialTheme.typography.labelMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(15, 30, 45, 60, 90).forEach { mins ->
-                                FilterChip(
-                                    selected = state.checkIn.availableMinutes == mins,
-                                    onClick = { viewModel.updateAvailableMinutes(mins) },
-                                    label = { Text("${mins}m") }
-                                )
-                            }
-                        }
-                        OutlinedTextField(
-                            value = state.checkIn.note,
-                            onValueChange = viewModel::updateCheckInNote,
-                            label = { Text("Nota rápida (opcional, ej. agujetas, mal sueño)") },
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+            }
+        } else {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                )
+            ) {
+                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Estado hoy: Energía ${state.checkIn.energyLevel}/5 • ${state.checkIn.availableMinutes} min$symText",
+                            style = MaterialTheme.typography.labelLarge
                         )
-                        if (state.openSymptoms.isNotEmpty()) {
-                            Text("Molestias activas (seguimiento diario):", style = MaterialTheme.typography.labelMedium)
-                            state.openSymptoms.forEach { sym ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "${sym.zoneOrTitle} (${sym.intensity}/10 • ${sym.status.label})",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    TextButton(onClick = { viewModel.adjustSymptomIntensity(sym, -1) }) {
-                                        Text("−1")
-                                    }
-                                    TextButton(onClick = { viewModel.adjustSymptomIntensity(sym, +1) }) {
-                                        Text("+1")
-                                    }
-                                    TextButton(onClick = { viewModel.updateSymptomStatus(sym, SymptomStatus.RESOLVED) }) {
-                                        Text("Resuelta")
-                                    }
+                        IconButton(onClick = { showCheckIn = false }) {
+                            Icon(Icons.Default.ExpandLess, contentDescription = "Contraer")
+                        }
+                    }
+                    Text("Energía (1–5)", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (1..5).forEach { level ->
+                            FilterChip(
+                                selected = state.checkIn.energyLevel == level,
+                                onClick = { viewModel.updateEnergy(level) },
+                                label = { Text("$level") }
+                            )
+                        }
+                    }
+                    Text("Tiempo disponible", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(15, 30, 45, 60, 90).forEach { mins ->
+                            FilterChip(
+                                selected = state.checkIn.availableMinutes == mins,
+                                onClick = { viewModel.updateAvailableMinutes(mins) },
+                                label = { Text("${mins}m") }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = state.checkIn.note,
+                        onValueChange = viewModel::updateCheckInNote,
+                        label = { Text("Nota rápida (opcional, ej. agujetas, mal sueño)") },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (state.openSymptoms.isNotEmpty()) {
+                        Text("Molestias activas (seguimiento diario):", style = MaterialTheme.typography.labelMedium)
+                        state.openSymptoms.forEach { sym ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${sym.zoneOrTitle} (${sym.intensity}/10 • ${sym.status.label})",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { viewModel.adjustSymptomIntensity(sym, -1) }) {
+                                    Text("−1")
+                                }
+                                TextButton(onClick = { viewModel.adjustSymptomIntensity(sym, +1) }) {
+                                    Text("+1")
+                                }
+                                TextButton(onClick = { viewModel.updateSymptomStatus(sym, SymptomStatus.RESOLVED) }) {
+                                    Text("Resuelta")
                                 }
                             }
                         }
-                        if (state.shouldPromptCheckInToday) {
-                            TextButton(
-                                onClick = {
-                                    viewModel.confirmDailyCheckIn()
-                                    showCheckIn = false
-                                },
-                                modifier = Modifier.align(Alignment.End)
-                            ) {
-                                Text("Confirmar estado hoy")
-                            }
-                        }
+                    }
+                    TextButton(
+                        onClick = {
+                            viewModel.confirmDailyCheckIn()
+                            showCheckIn = false
+                        },
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text("Confirmar estado hoy")
                     }
                 }
             }
