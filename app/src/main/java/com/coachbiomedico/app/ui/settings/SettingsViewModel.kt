@@ -41,7 +41,8 @@ data class SettingsUiState(
     val themePalette: AppThemePalette = AppThemePalette.OCEAN_BLUE,
     val updateInfo: AppUpdateInfo? = null,
     val isCheckingUpdate: Boolean = false,
-    val isDownloadingUpdate: Boolean = false
+    val isDownloadingUpdate: Boolean = false,
+    val updateStatusMessage: String? = null
 )
 
 @HiltViewModel
@@ -65,6 +66,7 @@ class SettingsViewModel @Inject constructor(
     private val updateInfoFlow = MutableStateFlow<AppUpdateInfo?>(null)
     private val isCheckingUpdateFlow = MutableStateFlow(false)
     private val isDownloadingUpdateFlow = MutableStateFlow(false)
+    private val updateStatusMessageFlow = MutableStateFlow<String?>(null)
 
     private val aiStatusFlow = combine(
         availableModelsFlow,
@@ -89,8 +91,9 @@ class SettingsViewModel @Inject constructor(
     private val updateBundleFlow = combine(
         updateInfoFlow,
         isCheckingUpdateFlow,
-        isDownloadingUpdateFlow
-    ) { info, checking, downloading -> Triple(info, checking, downloading) }
+        isDownloadingUpdateFlow,
+        updateStatusMessageFlow
+    ) { info, checking, downloading, statusMsg -> UpdateBundle(info, checking, downloading, statusMsg) }
 
     val uiState: StateFlow<SettingsUiState> = combine(
         repository.observeProfile(),
@@ -112,9 +115,10 @@ class SettingsViewModel @Inject constructor(
             webDavConfig = extras.webDav,
             isWebDavBusy = extras.webDavBusy,
             themePalette = extras.palette,
-            updateInfo = update.first,
-            isCheckingUpdate = update.second,
-            isDownloadingUpdate = update.third
+            updateInfo = update.info,
+            isCheckingUpdate = update.checking,
+            isDownloadingUpdate = update.downloading,
+            updateStatusMessage = update.statusMsg
         )
     }.stateIn(
         scope = viewModelScope,
@@ -291,16 +295,17 @@ class SettingsViewModel @Inject constructor(
     fun checkForUpdates() {
         viewModelScope.launch {
             isCheckingUpdateFlow.value = true
+            updateStatusMessageFlow.value = null
             val result = gitHubUpdateManager.checkLatestRelease()
             result.fold(
                 onSuccess = { info ->
                     updateInfoFlow.value = info
                     if (!info.isUpdateAvailable) {
-                        saveMessageFlow.value = "Ya tienes la última versión (${info.currentVersion})."
+                        updateStatusMessageFlow.value = "Ya tienes la última versión (${info.currentVersion})."
                     }
                 },
                 onFailure = { err ->
-                    saveMessageFlow.value = "Error buscando actualización: ${err.message ?: "desconocido"}"
+                    updateStatusMessageFlow.value = "Error buscando actualización: ${err.message ?: "desconocido"}"
                 }
             )
             isCheckingUpdateFlow.value = false
@@ -310,14 +315,22 @@ class SettingsViewModel @Inject constructor(
     fun installUpdate(downloadUrl: String) {
         viewModelScope.launch {
             isDownloadingUpdateFlow.value = true
+            updateStatusMessageFlow.value = null
             val result = gitHubUpdateManager.downloadAndLaunchInstaller(downloadUrl)
             result.onFailure { err ->
-                saveMessageFlow.value = "Error descargando APK: ${err.message ?: "desconocido"}"
+                updateStatusMessageFlow.value = "Error descargando APK: ${err.message ?: "desconocido"}"
             }
             isDownloadingUpdateFlow.value = false
         }
     }
 }
+
+private data class UpdateBundle(
+    val info: AppUpdateInfo?,
+    val checking: Boolean,
+    val downloading: Boolean,
+    val statusMsg: String?
+)
 
 private data class SettingsAiStatusBundle(
     val models: List<String>,

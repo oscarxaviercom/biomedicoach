@@ -647,6 +647,17 @@ fun SettingsScreen(
                     if (state.isCheckingUpdate || state.isDownloadingUpdate) {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
+                    state.updateStatusMessage?.let { statusMsg ->
+                        Text(
+                            text = statusMsg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (statusMsg.startsWith("Error")) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
+                    }
                     state.updateInfo?.let { info ->
                         if (info.isUpdateAvailable && info.apkDownloadUrl != null) {
                             Text(
