@@ -291,20 +291,33 @@ class CoachRepository @Inject constructor(
         symptomLogDao.observeAll().map { list -> list.map { it.toDomain() } }
 
     suspend fun upsertSymptom(symptom: SymptomLog) {
+        val today = LocalDate.now()
         val resolvedDate = if (symptom.status == SymptomStatus.RESOLVED) {
-            symptom.resolvedDate ?: LocalDate.now()
+            symptom.resolvedDate ?: today
         } else null
+        val clampedIntensity = symptom.intensity.coerceIn(1, 10)
+        val entry = "${today.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"))}: $clampedIntensity/10 (${symptom.status.label})"
+        val updatedLog = if (symptom.evolutionLog.isBlank()) {
+            entry
+        } else {
+            val parts = symptom.evolutionLog.split(" → ").toMutableList()
+            if (parts.lastOrNull() != entry) {
+                parts.add(entry)
+            }
+            parts.takeLast(8).joinToString(" → ")
+        }
         symptomLogDao.insert(
             SymptomLogEntity(
                 id = symptom.id,
                 zoneOrTitle = symptom.zoneOrTitle.trim(),
-                intensity = symptom.intensity.coerceIn(1, 10),
+                intensity = clampedIntensity,
                 startDate = symptom.startDate,
-                lastUpdatedDate = LocalDate.now(),
+                lastUpdatedDate = today,
                 resolvedDate = resolvedDate,
                 statusName = symptom.status.name,
                 possibleTrigger = symptom.possibleTrigger.trim(),
-                notes = symptom.notes.trim()
+                notes = symptom.notes.trim(),
+                evolutionLog = updatedLog
             )
         )
     }
@@ -525,7 +538,8 @@ private fun SymptomLogEntity.toDomain() = SymptomLog(
     resolvedDate = resolvedDate,
     status = runCatching { SymptomStatus.valueOf(statusName) }.getOrDefault(SymptomStatus.ACTIVE),
     possibleTrigger = possibleTrigger,
-    notes = notes
+    notes = notes,
+    evolutionLog = evolutionLog
 )
 
 private fun MealLogEntity.toDomain() = MealLog(

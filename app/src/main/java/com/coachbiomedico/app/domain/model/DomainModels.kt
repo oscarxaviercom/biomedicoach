@@ -117,7 +117,8 @@ data class SymptomLog(
     val resolvedDate: LocalDate? = null,
     val status: SymptomStatus = SymptomStatus.ACTIVE,
     val possibleTrigger: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    val evolutionLog: String = ""
 )
 
 data class MealLog(
@@ -196,7 +197,8 @@ data class ChatSession(
 
 enum class AppThemePalette(val displayName: String) {
     OCEAN_BLUE("Azul Océano"),
-    INDIGO_SLATE("Índigo"),
+    BURGUNDY("Burdeos"),
+    VIOLET("Violeta"),
     GRAPHITE("Grafito"),
     AMBER_TERRA("Terracota"),
     TEAL_CLINIC("Verde Clínico")

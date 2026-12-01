@@ -113,9 +113,10 @@ class CoachContextBuilder @Inject constructor() {
             openSymptoms.forEach { s ->
                 val daysActive = ChronoUnit.DAYS.between(s.startDate, today).coerceAtLeast(0)
                 val trigger = if (s.possibleTrigger.isNotBlank()) " | detonante: ${s.possibleTrigger}" else ""
+                val evo = if (s.evolutionLog.isNotBlank()) " | evolución: ${s.evolutionLog}" else ""
                 val note = if (s.notes.isNotBlank()) " | notas: ${s.notes}" else ""
                 sb.appendLine(
-                    "- ${s.zoneOrTitle} [${s.status.name}] | intensidad: ${s.intensity}/10 | lleva $daysActive días (inicio: ${s.startDate}, última act.: ${s.lastUpdatedDate})$trigger$note"
+                    "- ${s.zoneOrTitle} [${s.status.name}] | intensidad: ${s.intensity}/10 | lleva $daysActive días (inicio: ${s.startDate}, última act.: ${s.lastUpdatedDate})$evo$trigger$note"
                 )
             }
         }
@@ -229,21 +230,29 @@ class CoachContextBuilder @Inject constructor() {
             }
         }
 
-        // Comidas recientes (últimas 48h)
-        val cutoffMeals = now.minus(48, ChronoUnit.HOURS)
-        val recentMeals = meals.filter { !it.timestamp.isBefore(cutoffMeals) }.take(8)
+        // Comidas recientes agrupadas por día lógico (corte a las 03:00 AM)
+        val cutoffDay = MealDayUtils.logicalMealDate(now, zoneId).minusDays(1)
+        val recentMeals = meals.filter { !MealDayUtils.logicalMealDate(it.timestamp, zoneId).isBefore(cutoffDay) }.take(12)
         if (recentMeals.isNotEmpty()) {
-            sb.appendLine("\n#### Comidas recientes (últimas 48h)")
-            recentMeals.forEach { m ->
-                val macros = buildList {
-                    m.estimatedKcal?.let { add("${it} kcal") }
-                    m.proteinG?.let { add("P ${formatNum(it)}g") }
-                    m.carbsG?.let { add("C ${formatNum(it)}g") }
-                    m.fatG?.let { add("G ${formatNum(it)}g") }
-                }.joinToString(", ")
-                val macroText = if (macros.isNotEmpty()) " [$macros]" else ""
-                sb.appendLine("- ${timeFormatter.format(m.timestamp)}: ${m.description}$macroText")
-            }
+            sb.appendLine("\n#### Comidas recientes (corte diario 03:00 AM)")
+            recentMeals.groupBy { MealDayUtils.logicalMealDate(it.timestamp, zoneId) }
+                .toSortedMap(compareByDescending { it })
+                .forEach { (logicalDay, dayMeals) ->
+                    val totals = MealDayUtils.totalsForDate(dayMeals, logicalDay, zoneId)
+                    sb.appendLine(
+                        "- Resumen $logicalDay (${totals.mealCount} comidas): ${totals.totalKcal} kcal | P ${formatNum(totals.totalProteinG)}g | C ${formatNum(totals.totalCarbsG)}g | G ${formatNum(totals.totalFatG)}g"
+                    )
+                    dayMeals.forEach { m ->
+                        val macros = buildList {
+                            m.estimatedKcal?.let { add("${it} kcal") }
+                            m.proteinG?.let { add("P ${formatNum(it)}g") }
+                            m.carbsG?.let { add("C ${formatNum(it)}g") }
+                            m.fatG?.let { add("G ${formatNum(it)}g") }
+                        }.joinToString(", ")
+                        val macroText = if (macros.isNotEmpty()) " [$macros]" else ""
+                        sb.appendLine("  • ${timeFormatter.format(m.timestamp)}: ${m.description}$macroText")
+                    }
+                }
         }
 
         // Antecedentes y episodios recientes

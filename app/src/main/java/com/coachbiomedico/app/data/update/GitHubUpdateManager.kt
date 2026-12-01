@@ -75,7 +75,7 @@ class GitHubUpdateManager @Inject constructor(
                     latestVersion = dto.tagName.removePrefix("v").removePrefix("V"),
                     currentVersion = BuildConfig.VERSION_NAME,
                     isUpdateAvailable = newer && apkAsset != null,
-                    releaseNotes = dto.body.take(400),
+                    releaseNotes = dto.body.trim(),
                     apkDownloadUrl = apkAsset?.downloadUrl
                 )
             }

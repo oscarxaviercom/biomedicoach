@@ -22,17 +22,29 @@ private fun lightSchemeFor(palette: AppThemePalette): ColorScheme = when (palett
         surface = Color(0xFFF8F9FC),
         surfaceVariant = Color(0xFFE0E2EC)
     )
-    AppThemePalette.INDIGO_SLATE -> lightColorScheme(
-        primary = Color(0xFF3949AB),
+    AppThemePalette.BURGUNDY -> lightColorScheme(
+        primary = Color(0xFFAD1457),
         onPrimary = Color(0xFFFFFFFF),
-        primaryContainer = Color(0xFFDDE1FF),
-        onPrimaryContainer = Color(0xFF00105C),
-        secondary = Color(0xFF5A5D72),
-        secondaryContainer = Color(0xFFDFE1F9),
-        tertiary = Color(0xFF76546E),
-        background = Color(0xFFFBF8FD),
-        surface = Color(0xFFFBF8FD),
-        surfaceVariant = Color(0xFFE3E1EC)
+        primaryContainer = Color(0xFFFFD9E2),
+        onPrimaryContainer = Color(0xFF3E001D),
+        secondary = Color(0xFF74565F),
+        secondaryContainer = Color(0xFFFFD9E2),
+        tertiary = Color(0xFF7C5635),
+        background = Color(0xFFFFF8F8),
+        surface = Color(0xFFFFF8F8),
+        surfaceVariant = Color(0xFFF2DDE1)
+    )
+    AppThemePalette.VIOLET -> lightColorScheme(
+        primary = Color(0xFF6A1B9A),
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = Color(0xFFF3DAFF),
+        onPrimaryContainer = Color(0xFF280045),
+        secondary = Color(0xFF665A6F),
+        secondaryContainer = Color(0xFFEDDCF6),
+        tertiary = Color(0xFF805158),
+        background = Color(0xFFFCF7FF),
+        surface = Color(0xFFFCF7FF),
+        surfaceVariant = Color(0xFFE9DFEC)
     )
     AppThemePalette.GRAPHITE -> lightColorScheme(
         primary = Color(0xFF37474F),
@@ -85,17 +97,29 @@ private fun darkSchemeFor(palette: AppThemePalette): ColorScheme = when (palette
         surface = Color(0xFF111318),
         surfaceVariant = Color(0xFF43474E)
     )
-    AppThemePalette.INDIGO_SLATE -> darkColorScheme(
-        primary = Color(0xFFB9C3FF),
-        onPrimary = Color(0xFF142478),
-        primaryContainer = Color(0xFF2B3C90),
-        onPrimaryContainer = Color(0xFFDDE1FF),
-        secondary = Color(0xFFC3C5DD),
-        secondaryContainer = Color(0xFF434659),
-        tertiary = Color(0xFFE5BAD8),
-        background = Color(0xFF121318),
-        surface = Color(0xFF121318),
-        surfaceVariant = Color(0xFF45464F)
+    AppThemePalette.BURGUNDY -> darkColorScheme(
+        primary = Color(0xFFFFB1C8),
+        onPrimary = Color(0xFF650033),
+        primaryContainer = Color(0xFF8C0046),
+        onPrimaryContainer = Color(0xFFFFD9E2),
+        secondary = Color(0xFFE3BDC6),
+        secondaryContainer = Color(0xFF5B3F47),
+        tertiary = Color(0xFFEFBD94),
+        background = Color(0xFF191114),
+        surface = Color(0xFF191114),
+        surfaceVariant = Color(0xFF514347)
+    )
+    AppThemePalette.VIOLET -> darkColorScheme(
+        primary = Color(0xFFE2B5FF),
+        onPrimary = Color(0xFF43006D),
+        primaryContainer = Color(0xFF5B008A),
+        onPrimaryContainer = Color(0xFFF3DAFF),
+        secondary = Color(0xFFD0C1DA),
+        secondaryContainer = Color(0xFF4E4256),
+        tertiary = Color(0xFFF3B7BF),
+        background = Color(0xFF161218),
+        surface = Color(0xFF161218),
+        surfaceVariant = Color(0xFF4A444F)
     )
     AppThemePalette.GRAPHITE -> darkColorScheme(
         primary = Color(0xFFB0BEC5),

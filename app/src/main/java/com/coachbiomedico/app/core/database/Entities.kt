@@ -113,7 +113,8 @@ data class SymptomLogEntity(
     val resolvedDate: LocalDate? = null,
     val statusName: String,
     val possibleTrigger: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    val evolutionLog: String = ""
 )
 
 @Entity(

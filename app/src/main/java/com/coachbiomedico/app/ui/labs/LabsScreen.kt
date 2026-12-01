@@ -2,6 +2,8 @@ package com.coachbiomedico.app.ui.labs
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -107,19 +111,70 @@ fun LabsScreen(
                 )
             }
         } else {
+            val groupedByDate = remember(labs) {
+                labs.groupBy { it.marker.date }
+                    .toSortedMap(compareByDescending { it })
+            }
+            val dateDisplayFormatter = remember { java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy") }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
                     .padding(horizontal = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item { Spacer(modifier = Modifier.height(4.dp)) }
-                items(labs, key = { it.marker.id }) { item ->
-                    LabMarkerCard(
-                        item = item,
-                        onDelete = { viewModel.deleteMarker(item.marker.id) }
-                    )
+                groupedByDate.forEach { (date, dateMarkers) ->
+                    item(key = "date_$date") {
+                        var expanded by remember(date) { mutableStateOf(false) }
+                        val rep = dateMarkers.first()
+                        val (badgeBg, badgeFg) = validityColors(rep.validityStatus)
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { expanded = !expanded },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${date.format(dateDisplayFormatter)} (${dateMarkers.size} marcadores)",
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                    }
+                                    Surface(color = badgeBg, shape = MaterialTheme.shapes.small) {
+                                        Text(
+                                            text = "${rep.validityStatus.label.uppercase()} (${rep.ageDays}d)",
+                                            color = badgeFg,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = if (expanded) "Contraer" else "Desplegar",
+                                        modifier = Modifier.padding(start = 6.dp)
+                                    )
+                                }
+                                AnimatedVisibility(visible = expanded) {
+                                    Column(
+                                        modifier = Modifier.padding(top = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        dateMarkers.forEach { item ->
+                                            LabMarkerCard(
+                                                item = item,
+                                                onDelete = { viewModel.deleteMarker(item.marker.id) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 item { Spacer(modifier = Modifier.height(72.dp)) }
             }
@@ -263,16 +318,19 @@ private fun QuickReadDialog(
 }
 
 @Composable
+private fun validityColors(status: LabValidityStatus): Pair<Color, Color> = when (status) {
+    LabValidityStatus.VIGENTE -> Color(0xFFD7F5E3) to Color(0xFF0A5C30)
+    LabValidityStatus.MODERADA -> Color(0xFFFFF0C7) to Color(0xFF7A4F01)
+    LabValidityStatus.CADUCADA -> Color(0xFFFFDAD6) to Color(0xFF8C1D18)
+}
+
+@Composable
 private fun LabMarkerCard(
     item: EvaluatedLabMarker,
     onDelete: () -> Unit
 ) {
     val marker = item.marker
-    val (badgeBg, badgeFg) = when (item.validityStatus) {
-        LabValidityStatus.VIGENTE -> Color(0xFFD7F5E3) to Color(0xFF0A5C30)
-        LabValidityStatus.MODERADA -> Color(0xFFFFF0C7) to Color(0xFF7A4F01)
-        LabValidityStatus.CADUCADA -> Color(0xFFFFDAD6) to Color(0xFF8C1D18)
-    }
+    val (badgeBg, badgeFg) = validityColors(item.validityStatus)
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {

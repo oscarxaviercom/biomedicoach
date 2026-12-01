@@ -13,7 +13,7 @@
     <string name="title_settings">Settings &amp; Profile</string>
 
     <!-- Theme & Updates -->
-    <string name="theme_color_title">Theme color</string>
+    <string name="theme_color_title">App accent color</string>
     <string name="updates_github_title">Updates (GitHub)</string>
     <string name="current_version_label">Current version: %1$s</string>
     <string name="new_version_available">New version available: %1$s</string>

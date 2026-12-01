@@ -195,15 +195,11 @@ fun ChatScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    if (sym.status != SymptomStatus.IMPROVING) {
-                                        TextButton(onClick = { viewModel.updateSymptomStatus(sym, SymptomStatus.IMPROVING) }) {
-                                            Text("Mejora")
-                                        }
+                                    TextButton(onClick = { viewModel.updateSymptomStatus(sym, SymptomStatus.IMPROVING) }) {
+                                        Text("Mejora")
                                     }
-                                    if (sym.status != SymptomStatus.WORSENING) {
-                                        TextButton(onClick = { viewModel.updateSymptomStatus(sym, SymptomStatus.WORSENING) }) {
-                                            Text("Empeora")
-                                        }
+                                    TextButton(onClick = { viewModel.updateSymptomStatus(sym, SymptomStatus.WORSENING) }) {
+                                        Text("Empeora")
                                     }
                                     TextButton(onClick = { viewModel.updateSymptomStatus(sym, SymptomStatus.RESOLVED) }) {
                                         Text("Resuelta")

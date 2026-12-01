@@ -89,6 +89,7 @@ import com.coachbiomedico.app.domain.model.MedicalHistoryType
 import com.coachbiomedico.app.domain.model.MilestoneArea
 import com.coachbiomedico.app.domain.model.SymptomLog
 import com.coachbiomedico.app.domain.model.SymptomStatus
+import com.coachbiomedico.app.domain.usecase.MealDayUtils
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -370,19 +371,26 @@ fun HealthScreen(
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
                                                     Column(modifier = Modifier.weight(1f)) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                        ) {
-                                                            Text("${sym.zoneOrTitle} (${sym.intensity}/10)", style = MaterialTheme.typography.labelLarge)
-                                                            SymptomStatusBadge(sym.status)
-                                                        }
+                                                        Text(
+                                                            "${sym.zoneOrTitle} (${sym.intensity}/10)",
+                                                            style = MaterialTheme.typography.labelLarge
+                                                        )
+                                                        Spacer(modifier = Modifier.height(2.dp))
+                                                        SymptomStatusBadge(sym.status)
+                                                        Spacer(modifier = Modifier.height(2.dp))
                                                         Text(
                                                             "Inicio: ${sym.startDate} • Act.: ${sym.lastUpdatedDate}" +
                                                                 (sym.resolvedDate?.let { " • Resuelta: $it" } ?: ""),
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                                         )
+                                                        if (sym.evolutionLog.isNotBlank()) {
+                                                            Text(
+                                                                "Evolución: ${sym.evolutionLog}",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.primary
+                                                            )
+                                                        }
                                                         if (sym.possibleTrigger.isNotBlank()) {
                                                             Text("Detonante: ${sym.possibleTrigger}", style = MaterialTheme.typography.bodySmall)
                                                         }
@@ -396,17 +404,30 @@ fun HealthScreen(
                                                     }
                                                 }
                                                 if (sym.status != SymptomStatus.RESOLVED) {
-                                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                        if (sym.status != SymptomStatus.IMPROVING) {
-                                                            OutlinedButton(onClick = {
-                                                                viewModel.upsertSymptom(sym.copy(status = SymptomStatus.IMPROVING))
-                                                            }) { Text("Mejorando") }
-                                                        }
-                                                        if (sym.status != SymptomStatus.WORSENING) {
-                                                            OutlinedButton(onClick = {
-                                                                viewModel.upsertSymptom(sym.copy(status = SymptomStatus.WORSENING))
-                                                            }) { Text("Empeorando") }
-                                                        }
+                                                    FlowRow(
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        verticalArrangement = Arrangement.Center
+                                                    ) {
+                                                        OutlinedButton(
+                                                            enabled = sym.intensity > 1,
+                                                            onClick = {
+                                                                val next = (sym.intensity - 1).coerceAtLeast(1)
+                                                                viewModel.upsertSymptom(sym.copy(intensity = next, status = SymptomStatus.IMPROVING))
+                                                            }
+                                                        ) { Text("−1") }
+                                                        OutlinedButton(
+                                                            enabled = sym.intensity < 10,
+                                                            onClick = {
+                                                                val next = (sym.intensity + 1).coerceAtMost(10)
+                                                                viewModel.upsertSymptom(sym.copy(intensity = next, status = SymptomStatus.WORSENING))
+                                                            }
+                                                        ) { Text("+1") }
+                                                        OutlinedButton(onClick = {
+                                                            viewModel.upsertSymptom(sym.copy(status = SymptomStatus.IMPROVING))
+                                                        }) { Text("Mejorando") }
+                                                        OutlinedButton(onClick = {
+                                                            viewModel.upsertSymptom(sym.copy(status = SymptomStatus.WORSENING))
+                                                        }) { Text("Empeorando") }
                                                         OutlinedButton(onClick = {
                                                             viewModel.upsertSymptom(sym.copy(status = SymptomStatus.RESOLVED))
                                                         }) { Text("Resuelta") }
@@ -456,11 +477,9 @@ fun HealthScreen(
                         }
 
                         item {
-                            val today = LocalDate.now()
-                            val todayKcal = state.meals
-                                .filter { it.timestamp.atZone(ZoneId.systemDefault()).toLocalDate() == today }
-                                .mapNotNull { it.estimatedKcal }
-                                .sum()
+                            val zone = ZoneId.systemDefault()
+                            val logicalToday = MealDayUtils.logicalMealDate(Instant.now(), zone)
+                            val todayTotals = MealDayUtils.totalsForDate(state.meals, logicalToday, zone)
                             Card(modifier = Modifier.fillMaxWidth()) {
                                 Column(
                                     modifier = Modifier.padding(14.dp),
@@ -474,8 +493,12 @@ fun HealthScreen(
                                         Spacer(modifier = Modifier.padding(4.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text("Comidas (Foto IA)", style = MaterialTheme.typography.titleMedium)
-                                            if (todayKcal > 0) {
-                                                Text("Hoy: $todayKcal kcal registradas", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                            if (todayTotals.mealCount > 0) {
+                                                Text(
+                                                    "Hoy: ${todayTotals.totalKcal} kcal • P ${todayTotals.totalProteinG.toInt()}g • C ${todayTotals.totalCarbsG.toInt()}g • G ${todayTotals.totalFatG.toInt()}g",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
                                             }
                                         }
                                         Button(
@@ -1098,7 +1121,9 @@ private fun SymptomStatusBadge(status: SymptomStatus) {
             text = status.label,
             color = fg,
             style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
         )
     }
 }

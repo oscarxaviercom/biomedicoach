@@ -155,7 +155,8 @@ data class BackupSymptomDto(
     val resolvedDate: String? = null,
     val statusName: String,
     val possibleTrigger: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    val evolutionLog: String = ""
 )
 
 @Serializable
@@ -172,7 +173,7 @@ data class BackupMealDto(
 
 @Serializable
 data class CoachBackupEnvelope(
-    val schemaVersion: Int = 7,
+    val schemaVersion: Int = 8,
     val exportedAt: String,
     val counts: BackupCounts,
     val profile: BackupProfileDto? = null,
@@ -269,7 +270,7 @@ class BackupManager @Inject constructor(
     }
 
     private companion object {
-        const val CURRENT_SCHEMA_VERSION = 7
+        const val CURRENT_SCHEMA_VERSION = 8
     }
 
     suspend fun restoreEnvelope(envelope: CoachBackupEnvelope): Result<Unit> = withContext(Dispatchers.IO) {
@@ -406,7 +407,8 @@ class BackupManager @Inject constructor(
                             resolvedDate = s.resolvedDate?.let { LocalDate.parse(it) },
                             statusName = s.statusName,
                             possibleTrigger = s.possibleTrigger,
-                            notes = s.notes
+                            notes = s.notes,
+                            evolutionLog = s.evolutionLog
                         )
                     )
                 }
@@ -444,7 +446,7 @@ class BackupManager @Inject constructor(
         val meals = database.mealLogDao().observeAll().first()
 
         return CoachBackupEnvelope(
-            schemaVersion = 7,
+            schemaVersion = 8,
             exportedAt = Instant.now().toString(),
             counts = BackupCounts(
                 labs = labs.size,
@@ -565,7 +567,8 @@ class BackupManager @Inject constructor(
                     resolvedDate = it.resolvedDate?.toString(),
                     statusName = it.statusName,
                     possibleTrigger = it.possibleTrigger,
-                    notes = it.notes
+                    notes = it.notes,
+                    evolutionLog = it.evolutionLog
                 )
             },
             meals = meals.map {

@@ -25,10 +25,10 @@ Native Android application (**Kotlin + Jetpack Compose + Room + Health Connect**
    ./gradlew testDebugUnitTest assembleDebug
    ```
 
-### Privacy
+### Privacy & Disclaimer
 
-- All health data stays locally on your device (Room SQLite, `allowBackup="false"`).
-- Context is only sent to the AI provider you configure with your own API key, with granular privacy toggles in **Settings**.
+- **Personal Support Tool (Not a Medical Device):** Biomedical Coach is a personal organization and wellness support tool. It is **not** a medical device, does **not** provide medical diagnoses, prescriptions, or clinical treatment, and does not replace professional healthcare advice.
+- **Local Data & BYOK:** All health data stays locally on your device (Room SQLite, `allowBackup="false"`). Each user manages their own API keys and data; context is only sent to the AI provider you configure, with granular privacy toggles in **Settings**.
 
 ---
 
@@ -53,7 +53,7 @@ Aplicación nativa Android (**Kotlin + Jetpack Compose + Room + Health Connect**
    ./gradlew testDebugUnitTest assembleDebug
    ```
 
-### Privacidad
+### Privacidad y Aviso legal
 
-- Todos tus datos de salud permanecen en el dispositivo (Room SQLite, `allowBackup="false"`).
-- Solo se envía contexto a la API de IA que tú configures y con tu propia API Key, pudiendo activar/desactivar cada bloque (Health Connect, analíticas, composición corporal) desde **Ajustes**.
+- **Herramienta de apoyo personal (no es un producto sanitario):** Coach Biomédico es una herramienta de apoyo y organización personal para el bienestar. **No** es un producto sanitario, **no** realiza diagnósticos médicos ni sustituye la valoración de un profesional de la salud.
+- **Datos locales y BYOK:** Todos tus datos de salud permanecen en el dispositivo (Room SQLite, `allowBackup="false"`). Cada usuario gestiona sus propias claves (API Keys) y sus datos; solo se envía contexto al proveedor de IA que tú configures, con controles de privacidad por bloque en **Ajustes**.

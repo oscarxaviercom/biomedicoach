@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -76,6 +77,7 @@ import com.coachbiomedico.app.core.security.WebDavConfig
 import com.coachbiomedico.app.domain.model.AiConfig
 import com.coachbiomedico.app.domain.model.AiProviderType
 import com.coachbiomedico.app.domain.model.AppThemePalette
+import com.coachbiomedico.app.ui.chat.MarkdownText
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -186,13 +188,14 @@ fun SettingsScreen(
                     Text(stringResource(R.string.theme_color_title), style = MaterialTheme.typography.titleMedium)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         AppThemePalette.entries.forEach { palette ->
                             val swatch = when (palette) {
                                 AppThemePalette.OCEAN_BLUE -> Color(0xFF1565C0)
-                                AppThemePalette.INDIGO_SLATE -> Color(0xFF3949AB)
+                                AppThemePalette.BURGUNDY -> Color(0xFFAD1457)
+                                AppThemePalette.VIOLET -> Color(0xFF6A1B9A)
                                 AppThemePalette.GRAPHITE -> Color(0xFF37474F)
                                 AppThemePalette.AMBER_TERRA -> Color(0xFF9C4221)
                                 AppThemePalette.TEAL_CLINIC -> Color(0xFF006A60)
@@ -666,7 +669,17 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             if (info.releaseNotes.isNotBlank()) {
-                                Text(info.releaseNotes, style = MaterialTheme.typography.bodySmall)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 220.dp)
+                                        .verticalScroll(rememberScrollState())
+                                ) {
+                                    MarkdownText(
+                                        markdown = info.releaseNotes,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                             Button(
                                 enabled = !state.isDownloadingUpdate,
