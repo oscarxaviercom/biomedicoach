@@ -72,6 +72,9 @@ fun ChatScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var inputText by remember { mutableStateOf("") }
     var showCheckIn by remember { mutableStateOf(false) }
+    LaunchedEffect(state.shouldPromptCheckInToday) {
+        showCheckIn = state.shouldPromptCheckInToday
+    }
     var showContextDialog by remember { mutableStateOf(false) }
     var showThreadsDialog by remember { mutableStateOf(false) }
     var sessionToRename by remember { mutableStateOf<ChatSession?>(null) }
@@ -195,16 +198,27 @@ fun ChatScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    TextButton(onClick = { viewModel.updateSymptomStatus(sym, SymptomStatus.IMPROVING) }) {
-                                        Text("Mejora")
+                                    TextButton(onClick = { viewModel.adjustSymptomIntensity(sym, -1) }) {
+                                        Text("−1")
                                     }
-                                    TextButton(onClick = { viewModel.updateSymptomStatus(sym, SymptomStatus.WORSENING) }) {
-                                        Text("Empeora")
+                                    TextButton(onClick = { viewModel.adjustSymptomIntensity(sym, +1) }) {
+                                        Text("+1")
                                     }
                                     TextButton(onClick = { viewModel.updateSymptomStatus(sym, SymptomStatus.RESOLVED) }) {
                                         Text("Resuelta")
                                     }
                                 }
+                            }
+                        }
+                        if (state.shouldPromptCheckInToday) {
+                            TextButton(
+                                onClick = {
+                                    viewModel.confirmDailyCheckIn()
+                                    showCheckIn = false
+                                },
+                                modifier = Modifier.align(Alignment.End)
+                            ) {
+                                Text("Confirmar estado hoy")
                             }
                         }
                     }

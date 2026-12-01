@@ -405,14 +405,14 @@ fun HealthScreen(
                                                 }
                                                 if (sym.status != SymptomStatus.RESOLVED) {
                                                     FlowRow(
-                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                         verticalArrangement = Arrangement.Center
                                                     ) {
                                                         OutlinedButton(
-                                                            enabled = sym.intensity > 1,
                                                             onClick = {
-                                                                val next = (sym.intensity - 1).coerceAtLeast(1)
-                                                                viewModel.upsertSymptom(sym.copy(intensity = next, status = SymptomStatus.IMPROVING))
+                                                                val next = (sym.intensity - 1).coerceAtLeast(0)
+                                                                val nextStatus = if (next == 0) SymptomStatus.RESOLVED else SymptomStatus.IMPROVING
+                                                                viewModel.upsertSymptom(sym.copy(intensity = next, status = nextStatus))
                                                             }
                                                         ) { Text("−1") }
                                                         OutlinedButton(
@@ -423,13 +423,7 @@ fun HealthScreen(
                                                             }
                                                         ) { Text("+1") }
                                                         OutlinedButton(onClick = {
-                                                            viewModel.upsertSymptom(sym.copy(status = SymptomStatus.IMPROVING))
-                                                        }) { Text("Mejorando") }
-                                                        OutlinedButton(onClick = {
-                                                            viewModel.upsertSymptom(sym.copy(status = SymptomStatus.WORSENING))
-                                                        }) { Text("Empeorando") }
-                                                        OutlinedButton(onClick = {
-                                                            viewModel.upsertSymptom(sym.copy(status = SymptomStatus.RESOLVED))
+                                                            viewModel.upsertSymptom(sym.copy(intensity = 0, status = SymptomStatus.RESOLVED))
                                                         }) { Text("Resuelta") }
                                                     }
                                                 }
@@ -494,8 +488,9 @@ fun HealthScreen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text("Comidas (Foto IA)", style = MaterialTheme.typography.titleMedium)
                                             if (todayTotals.mealCount > 0) {
+                                                val dayLabel = logicalToday.format(DateTimeFormatter.ofPattern("dd/MM"))
                                                 Text(
-                                                    "Hoy: ${todayTotals.totalKcal} kcal • P ${todayTotals.totalProteinG.toInt()}g • C ${todayTotals.totalCarbsG.toInt()}g • G ${todayTotals.totalFatG.toInt()}g",
+                                                    "$dayLabel (hasta 03:00): ${todayTotals.totalKcal} kcal • P ${todayTotals.totalProteinG.toInt()}g • C ${todayTotals.totalCarbsG.toInt()}g • G ${todayTotals.totalFatG.toInt()}g",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.primary
                                                 )

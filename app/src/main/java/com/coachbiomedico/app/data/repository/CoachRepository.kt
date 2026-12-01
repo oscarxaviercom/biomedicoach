@@ -292,11 +292,13 @@ class CoachRepository @Inject constructor(
 
     suspend fun upsertSymptom(symptom: SymptomLog) {
         val today = LocalDate.now()
-        val resolvedDate = if (symptom.status == SymptomStatus.RESOLVED) {
+        val clampedIntensity = symptom.intensity.coerceIn(0, 10)
+        val effectiveStatus = if (clampedIntensity == 0) SymptomStatus.RESOLVED else symptom.status
+        val effectiveIntensity = if (effectiveStatus == SymptomStatus.RESOLVED) 0 else clampedIntensity
+        val resolvedDate = if (effectiveStatus == SymptomStatus.RESOLVED) {
             symptom.resolvedDate ?: today
         } else null
-        val clampedIntensity = symptom.intensity.coerceIn(1, 10)
-        val entry = "${today.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"))}: $clampedIntensity/10 (${symptom.status.label})"
+        val entry = "${today.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"))}: $effectiveIntensity/10 (${effectiveStatus.label})"
         val updatedLog = if (symptom.evolutionLog.isBlank()) {
             entry
         } else {
@@ -310,11 +312,11 @@ class CoachRepository @Inject constructor(
             SymptomLogEntity(
                 id = symptom.id,
                 zoneOrTitle = symptom.zoneOrTitle.trim(),
-                intensity = clampedIntensity,
+                intensity = effectiveIntensity,
                 startDate = symptom.startDate,
                 lastUpdatedDate = today,
                 resolvedDate = resolvedDate,
-                statusName = symptom.status.name,
+                statusName = effectiveStatus.name,
                 possibleTrigger = symptom.possibleTrigger.trim(),
                 notes = symptom.notes.trim(),
                 evolutionLog = updatedLog

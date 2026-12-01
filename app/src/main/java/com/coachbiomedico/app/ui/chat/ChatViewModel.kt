@@ -25,6 +25,7 @@ import com.coachbiomedico.app.domain.model.UserProfile
 import com.coachbiomedico.app.domain.usecase.ChatSaveProposal
 import com.coachbiomedico.app.domain.usecase.ChatSaveProposalParser
 import com.coachbiomedico.app.domain.usecase.CoachContextBuilder
+import com.coachbiomedico.app.domain.usecase.MealDayUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,7 +52,8 @@ data class ChatUiState(
     val previewContext: String = "",
     val openSymptoms: List<SymptomLog> = emptyList(),
     val needsBaseProfile: Boolean = false,
-    val pendingSaveProposals: List<ChatSaveProposal> = emptyList()
+    val pendingSaveProposals: List<ChatSaveProposal> = emptyList(),
+    val shouldPromptCheckInToday: Boolean = false
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -155,9 +157,11 @@ class ChatViewModel @Inject constructor(
 
     val uiState: StateFlow<ChatUiState> = combine(
         chatSessionDataFlow,
-        chatUiExtrasFlow
-    ) { sessionData, extras ->
+        chatUiExtrasFlow,
+        secureSettingsStore.observeLastCheckInDate()
+    ) { sessionData, extras, lastCheckInStr ->
         val activeTitle = sessionData.sessions.firstOrNull { it.id == sessionData.activeId }?.title ?: "Chat principal"
+        val logicalToday = MealDayUtils.logicalMealDate(java.time.Instant.now()).toString()
         ChatUiState(
             sessions = sessionData.sessions,
             activeSessionId = sessionData.activeId,
@@ -171,7 +175,8 @@ class ChatViewModel @Inject constructor(
             previewContext = extras.ctxTriple.first,
             openSymptoms = extras.ctxTriple.second,
             needsBaseProfile = extras.ctxTriple.third,
-            pendingSaveProposals = extras.proposals
+            pendingSaveProposals = extras.proposals,
+            shouldPromptCheckInToday = lastCheckInStr != logicalToday
         )
     }.stateIn(
         scope = viewModelScope,
@@ -242,7 +247,27 @@ class ChatViewModel @Inject constructor(
 
     fun updateSymptomStatus(symptom: SymptomLog, newStatus: SymptomStatus) {
         viewModelScope.launch {
-            repository.upsertSymptom(symptom.copy(status = newStatus))
+            val nextIntensity = if (newStatus == SymptomStatus.RESOLVED) 0 else symptom.intensity
+            repository.upsertSymptom(symptom.copy(intensity = nextIntensity, status = newStatus))
+        }
+    }
+
+    fun adjustSymptomIntensity(symptom: SymptomLog, delta: Int) {
+        viewModelScope.launch {
+            val next = (symptom.intensity + delta).coerceIn(0, 10)
+            val nextStatus = when {
+                next == 0 -> SymptomStatus.RESOLVED
+                delta < 0 -> SymptomStatus.IMPROVING
+                else -> SymptomStatus.WORSENING
+            }
+            repository.upsertSymptom(symptom.copy(intensity = next, status = nextStatus))
+        }
+    }
+
+    fun confirmDailyCheckIn() {
+        viewModelScope.launch {
+            val logicalToday = MealDayUtils.logicalMealDate(java.time.Instant.now())
+            secureSettingsStore.markCheckInConfirmed(logicalToday)
         }
     }
 
@@ -291,6 +316,7 @@ class ChatViewModel @Inject constructor(
             errorFlow.value = null
             isGeneratingFlow.value = true
             streamingReplyFlow.value = ""
+            secureSettingsStore.markCheckInConfirmed(MealDayUtils.logicalMealDate(java.time.Instant.now()))
 
             val sessionId = activeSessionIdFlow.value
             val profile = repository.observeProfile().first()

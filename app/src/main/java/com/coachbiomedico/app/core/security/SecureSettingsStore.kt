@@ -32,6 +32,7 @@ class SecureSettingsStore @Inject constructor(
 ) {
     private val activeProviderKey = stringPreferencesKey("active_provider")
     private val themePaletteKey = stringPreferencesKey("theme_palette")
+    private val lastCheckInDateKey = stringPreferencesKey("last_checkin_logical_date")
     private val webDavUrlKey = stringPreferencesKey("webdav_url")
     private val webDavUserKey = stringPreferencesKey("webdav_user")
     private val webDavPassKey = stringPreferencesKey("enc_webdav_pass")
@@ -122,6 +123,16 @@ class SecureSettingsStore @Inject constructor(
     suspend fun setThemePalette(palette: AppThemePalette) {
         context.secureSettingsDataStore.edit { prefs ->
             prefs[themePaletteKey] = palette.name
+        }
+    }
+
+    fun observeLastCheckInDate(): Flow<String?> = context.secureSettingsDataStore.data.map { prefs ->
+        prefs[lastCheckInDateKey]
+    }
+
+    suspend fun markCheckInConfirmed(logicalDate: java.time.LocalDate) {
+        context.secureSettingsDataStore.edit { prefs ->
+            prefs[lastCheckInDateKey] = logicalDate.toString()
         }
     }
 }
