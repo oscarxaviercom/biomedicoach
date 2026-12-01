@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Biomedical Coach</string>
+
+    <!-- Navigation -->
+    <string name="tab_chat">Chat</string>
+    <string name="tab_labs">Labs</string>
+    <string name="tab_health">Health</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Titles -->
+    <string name="title_labs">Lab Markers &amp; Validity</string>
+    <string name="title_health">Health &amp; Body</string>
+    <string name="title_settings">Settings &amp; Profile</string>
+
+    <!-- Theme & Updates -->
+    <string name="theme_color_title">Theme color</string>
+    <string name="updates_github_title">Updates (GitHub)</string>
+    <string name="current_version_label">Current version: %1$s</string>
+    <string name="new_version_available">New version available: %1$s</string>
+    <string name="download_and_install">Download &amp; install</string>
+    <string name="check_updates_btn">Check for updates</string>
+</resources>
