@@ -47,6 +47,7 @@ data class HealthUiState(
     val symptoms: List<SymptomLog> = emptyList(),
     val meals: List<MealLog> = emptyList(),
     val medicalHistory: List<MedicalHistoryEntry> = emptyList(),
+    val pendingMealUri: Uri? = null,
     val isAnalyzingMeal: Boolean = false,
     val proposedMeal: EstimatedMealDto? = null,
     val mealError: String? = null
@@ -63,6 +64,7 @@ class HealthViewModel @Inject constructor(
     private val hasPermissionsFlow = MutableStateFlow(false)
     private val isSyncingFlow = MutableStateFlow(false)
     private val syncFeedbackFlow = MutableStateFlow<String?>(null)
+    private val pendingMealUriFlow = MutableStateFlow<Uri?>(null)
     private val isAnalyzingMealFlow = MutableStateFlow(false)
     private val proposedMealFlow = MutableStateFlow<EstimatedMealDto?>(null)
     private val mealErrorFlow = MutableStateFlow<String?>(null)
@@ -104,10 +106,11 @@ class HealthViewModel @Inject constructor(
     ) { summary, trend, measurements -> Triple(summary, trend, measurements) }
 
     private val mealUiFlow = combine(
+        pendingMealUriFlow,
         isAnalyzingMealFlow,
         proposedMealFlow,
         mealErrorFlow
-    ) { analyzing, proposed, err -> Triple(analyzing, proposed, err) }
+    ) { pendingUri, analyzing, proposed, err -> MealUiBundle(pendingUri, analyzing, proposed, err) }
 
     val uiState: StateFlow<HealthUiState> = combine(
         syncStatusFlow,
@@ -129,9 +132,10 @@ class HealthViewModel @Inject constructor(
             symptoms = extras.symptoms,
             meals = extras.meals,
             medicalHistory = extras.medicalHistory,
-            isAnalyzingMeal = mealUi.first,
-            proposedMeal = mealUi.second,
-            mealError = mealUi.third
+            pendingMealUri = mealUi.pendingUri,
+            isAnalyzingMeal = mealUi.analyzing,
+            proposedMeal = mealUi.proposed,
+            mealError = mealUi.error
         )
     }.stateIn(
         scope = viewModelScope,
@@ -247,21 +251,50 @@ class HealthViewModel @Inject constructor(
         }
     }
 
-    fun analyzeMealPhoto(uri: Uri) {
+    fun onMealPhotoSelected(uri: Uri) {
+        pendingMealUriFlow.value = uri
+        mealErrorFlow.value = null
+    }
+
+    fun analyzePendingMealPhoto(userNote: String) {
+        val uri = pendingMealUriFlow.value ?: return
         viewModelScope.launch {
             isAnalyzingMealFlow.value = true
             mealErrorFlow.value = null
             val config = secureSettingsStore.observeActiveConfig().first()
-            val result = mealImageAnalyzer.analyzeMealUri(uri, config)
+            val result = mealImageAnalyzer.analyzeMealUri(uri, config, userNote)
             result.fold(
                 onSuccess = { dto -> proposedMealFlow.value = dto },
-                onFailure = { err -> mealErrorFlow.value = err.message ?: "Error al analizar la comida" }
+                onFailure = { err ->
+                    mealErrorFlow.value = err.message ?: "Error al analizar la comida"
+                    pendingMealUriFlow.value = null
+                }
+            )
+            isAnalyzingMealFlow.value = false
+        }
+    }
+
+    fun recalculateMeal(previous: EstimatedMealDto, correctionNote: String) {
+        viewModelScope.launch {
+            isAnalyzingMealFlow.value = true
+            mealErrorFlow.value = null
+            val config = secureSettingsStore.observeActiveConfig().first()
+            val result = mealImageAnalyzer.recalculateMeal(
+                uri = pendingMealUriFlow.value,
+                previous = previous,
+                correctionNote = correctionNote,
+                config = config
+            )
+            result.fold(
+                onSuccess = { dto -> proposedMealFlow.value = dto },
+                onFailure = { err -> mealErrorFlow.value = err.message ?: "Error al recalcular" }
             )
             isAnalyzingMealFlow.value = false
         }
     }
 
     fun dismissMealDialog() {
+        pendingMealUriFlow.value = null
         proposedMealFlow.value = null
         mealErrorFlow.value = null
     }
@@ -288,6 +321,7 @@ class HealthViewModel @Inject constructor(
                 )
             )
             proposedMealFlow.value = null
+            pendingMealUriFlow.value = null
         }
     }
 
@@ -309,6 +343,13 @@ class HealthViewModel @Inject constructor(
         }
     }
 }
+
+private data class MealUiBundle(
+    val pendingUri: Uri?,
+    val analyzing: Boolean,
+    val proposed: EstimatedMealDto?,
+    val error: String?
+)
 
 private data class HealthTrackingExtras(
     val milestones: List<Milestone>,

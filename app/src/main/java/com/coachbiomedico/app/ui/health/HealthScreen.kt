@@ -121,7 +121,7 @@ fun HealthScreen(
     val mealPhotoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) viewModel.analyzeMealPhoto(uri)
+        if (uri != null) viewModel.onMealPhotoSelected(uri)
     }
 
     val permissionsLauncher = rememberLauncherForActivityResult(
@@ -733,9 +733,21 @@ fun HealthScreen(
         )
     }
 
+    if (state.pendingMealUri != null && state.proposedMeal == null) {
+        PendingMealPhotoDialog(
+            isAnalyzing = state.isAnalyzingMeal,
+            error = state.mealError,
+            onAnalyze = viewModel::analyzePendingMealPhoto,
+            onDismiss = viewModel::dismissMealDialog
+        )
+    }
+
     state.proposedMeal?.let { dto ->
         ConfirmMealDialog(
             proposal = dto,
+            isRecalculating = state.isAnalyzingMeal,
+            error = state.mealError,
+            onRecalculate = { note -> viewModel.recalculateMeal(dto, note) },
             onDismiss = viewModel::dismissMealDialog,
             onSave = { ts, desc, kcal, p, c, f, notes ->
                 viewModel.saveMeal(ts, desc, kcal, p, c, f, notes)
@@ -834,8 +846,61 @@ private fun AddSymptomDialog(
 
 
 @Composable
+private fun PendingMealPhotoDialog(
+    isAnalyzing: Boolean,
+    error: String?,
+    onAnalyze: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var preNote by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnClickOutside = false),
+        title = { Text("Analizar foto de comida") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Puedes añadir detalles previos para mejorar la estimación (ej. gramos, aceite, tipo de leche o proteína).",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = preNote,
+                    onValueChange = { preNote = it },
+                    label = { Text("Aclaración opcional") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (isAnalyzing) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !isAnalyzing,
+                onClick = { onAnalyze(preNote) }
+            ) { Text("Analizar") }
+        },
+        dismissButton = {
+            TextButton(
+                enabled = !isAnalyzing,
+                onClick = onDismiss
+            ) { Text("Cancelar") }
+        }
+    )
+}
+
+@Composable
 private fun ConfirmMealDialog(
     proposal: EstimatedMealDto,
+    isRecalculating: Boolean,
+    error: String?,
+    onRecalculate: (String) -> Unit,
     onDismiss: () -> Unit,
     onSave: (Instant, String, Int?, Double?, Double?, Double?, String) -> Unit
 ) {
@@ -849,6 +914,7 @@ private fun ConfirmMealDialog(
     var cText by remember(proposal) { mutableStateOf(proposal.carbsG?.toString().orEmpty()) }
     var fText by remember(proposal) { mutableStateOf(proposal.fatG?.toString().orEmpty()) }
     var notes by remember(proposal) { mutableStateOf(proposal.notes) }
+    var correctionNote by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -916,6 +982,27 @@ private fun ConfirmMealDialog(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth()
                 )
+                HorizontalDivider()
+                OutlinedTextField(
+                    value = correctionNote,
+                    onValueChange = { correctionNote = it },
+                    label = { Text("¿Algo mal? Acláralo para recalcular") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (isRecalculating) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedButton(
+                    enabled = correctionNote.isNotBlank() && !isRecalculating,
+                    onClick = { onRecalculate(correctionNote) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Recalcular con IA")
+                }
             }
         },
         confirmButton = {

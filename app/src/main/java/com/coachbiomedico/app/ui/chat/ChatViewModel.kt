@@ -53,7 +53,8 @@ data class ChatUiState(
     val openSymptoms: List<SymptomLog> = emptyList(),
     val needsBaseProfile: Boolean = false,
     val pendingSaveProposals: List<ChatSaveProposal> = emptyList(),
-    val shouldPromptCheckInToday: Boolean = false
+    val shouldPromptCheckInToday: Boolean = false,
+    val draftText: String = ""
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -71,6 +72,7 @@ class ChatViewModel @Inject constructor(
     private val isGeneratingFlow = MutableStateFlow(false)
     private val errorFlow = MutableStateFlow<String?>(null)
     private val pendingSaveProposalsFlow = MutableStateFlow<List<ChatSaveProposal>>(emptyList())
+    private val draftTextFlow = MutableStateFlow("")
 
     private val messagesFlow = activeSessionIdFlow.flatMapLatest { sessionId ->
         repository.observeChatMessages(sessionId)
@@ -158,8 +160,9 @@ class ChatViewModel @Inject constructor(
     val uiState: StateFlow<ChatUiState> = combine(
         chatSessionDataFlow,
         chatUiExtrasFlow,
-        secureSettingsStore.observeLastCheckInDate()
-    ) { sessionData, extras, lastCheckInStr ->
+        secureSettingsStore.observeLastCheckInDate(),
+        draftTextFlow
+    ) { sessionData, extras, lastCheckInStr, draft ->
         val activeTitle = sessionData.sessions.firstOrNull { it.id == sessionData.activeId }?.title ?: "Chat principal"
         val logicalToday = MealDayUtils.logicalMealDate(java.time.Instant.now()).toString()
         ChatUiState(
@@ -176,7 +179,8 @@ class ChatViewModel @Inject constructor(
             openSymptoms = extras.ctxTriple.second,
             needsBaseProfile = extras.ctxTriple.third,
             pendingSaveProposals = extras.proposals,
-            shouldPromptCheckInToday = lastCheckInStr != logicalToday
+            shouldPromptCheckInToday = lastCheckInStr != logicalToday,
+            draftText = draft
         )
     }.stateIn(
         scope = viewModelScope,
@@ -269,6 +273,10 @@ class ChatViewModel @Inject constructor(
             val logicalToday = MealDayUtils.logicalMealDate(java.time.Instant.now())
             secureSettingsStore.markCheckInConfirmed(logicalToday)
         }
+    }
+
+    fun updateDraftText(text: String) {
+        draftTextFlow.value = text
     }
 
     fun confirmSaveProposal(proposal: ChatSaveProposal) {

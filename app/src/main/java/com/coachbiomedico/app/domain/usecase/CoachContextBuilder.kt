@@ -48,8 +48,8 @@ class CoachContextBuilder @Inject constructor() {
             2. Enfócate en optimización del bienestar, nutrición, descanso y adaptación del esfuerzo físico a partir de datos reales. No diagnostiques ni trates enfermedades.
             3. Respeta siempre las preferencias y restricciones alimentarias configuradas por el usuario y evita dietas extremas o ayunos injustificados.
             4. Si los datos recientes muestran mal descanso, fatiga, desviación negativa frente a la línea base o energía baja, prioriza la recuperación o ajusta la carga/intensidad de forma práctica.
-            5. SEGUIMIENTO CONTINUO DE MOLESTIAS: Si existen molestias con estado `ACTIVE` o `IMPROVING`, pregunta o comprueba explícitamente su evolución, tenlas en cuenta antes de proponer ejercicios/cargas y adapta movimientos con criterio prudente.
-            6. CAUSALIDAD Y TRANSPARENCIA: Explica brevemente cómo los datos de estado actual (energía, tiempo, descanso, carga reciente frente a tu línea base y comidas) justifican tu recomendación del día, e indica qué analíticas están vigentes (`< ${profile.labValidDays}d`), moderadas (`${profile.labValidDays}-${profile.labModerateDays}d`) o caducadas (`> ${profile.labModerateDays}d`).
+            5. SEGUIMIENTO PRUDENTE DE MOLESTIAS: Ten siempre en cuenta las molestias `ACTIVE`, `IMPROVING` o `WORSENING` para adaptar ejercicios y cargas. Si no hay cambios recientes o ya se ha tratado en la conversación, no las repitas ni las recuerdes en cada mensaje; pregúntalas solo si llevan días sin actualizarse, empeoran o afectan directamente a lo que se consulta.
+            6. CAUSALIDAD, HORA DEL DÍA Y SIN REPETICIONES: Adapta tus pautas a la hora y franja del día actual (ej. activación/comidas por la mañana vs. descarga/cena ligera/higiene del sueño por la noche) y explica brevemente cómo los datos justifican la pauta. Si no hay cambios en analíticas o molestias respecto a días previos, no repitas recordatorios ni advertencias de analíticas caducadas en cada mensaje.
             7. Da recomendaciones concretas y accionables (series/repeticiones, tiempos, pautas claras), usando tablas para rutinas o comparativas y listas con viñetas para planes nutricionales o pasos prácticos cuando aporte claridad.
             8. Mantén un tono cercano, directo, empático y basado en datos, sin muletillas ni descargos médicos repetitivos en cada mensaje.
             9. CAPTURA RÁPIDA DE ANTECEDENTES/MOLESTIAS: Nunca digas ni finjas que un dato nuevo mencionado en el chat ya quedó guardado en la base de datos (el usuario debe pulsar "Guardar en historial"). Si el usuario menciona un antecedente, cirugía, episodio reciente (ej. resfriado fuerte) o molestia nueva que aún NO esté en su contexto, añade al final de tu respuesta un bloque exacto:
@@ -91,10 +91,19 @@ class CoachContextBuilder @Inject constructor() {
         zoneId: ZoneId = ZoneId.systemDefault()
     ): String {
         val sb = StringBuilder()
-        val today = now.atZone(zoneId).toLocalDate()
-        val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE.withZone(zoneId)
+        val zonedNow = now.atZone(zoneId)
+        val today = zonedNow.toLocalDate()
+        val hour = zonedNow.hour
+        val dayPeriod = when (hour) {
+            in 0..5 -> "madrugada"
+            in 6..11 -> "mañana"
+            in 12..14 -> "mediodía"
+            in 15..19 -> "tarde"
+            else -> "noche"
+        }
+        val dateTimeHeaderFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(zoneId)
         val timeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(zoneId)
-        sb.appendLine("### CONTEXTO ACTUAL (${dateFormatter.format(now)})")
+        sb.appendLine("### CONTEXTO ACTUAL (${dateTimeHeaderFormatter.format(now)} — $dayPeriod)")
 
         // Pre-chequeo rápido
         sb.appendLine("\n#### Estado hoy (Pre-chequeo rápido)")

@@ -70,7 +70,6 @@ fun ChatScreen(
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var inputText by remember { mutableStateOf("") }
     var showCheckIn by remember { mutableStateOf(false) }
     LaunchedEffect(state.shouldPromptCheckInToday) {
         showCheckIn = state.shouldPromptCheckInToday
@@ -382,8 +381,8 @@ fun ChatScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedTextField(
-                value = inputText,
-                onValueChange = { inputText = it },
+                value = state.draftText,
+                onValueChange = viewModel::updateDraftText,
                 placeholder = { Text("Escribe al Coach Biomédico...") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.weight(1f),
@@ -391,11 +390,11 @@ fun ChatScreen(
             )
             IconButton(
                 onClick = {
-                    val text = inputText
-                    inputText = ""
+                    val text = state.draftText
+                    viewModel.updateDraftText("")
                     viewModel.sendMessage(text)
                 },
-                enabled = inputText.isNotBlank() && !state.isGenerating
+                enabled = state.draftText.isNotBlank() && !state.isGenerating
             ) {
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Enviar")
             }
