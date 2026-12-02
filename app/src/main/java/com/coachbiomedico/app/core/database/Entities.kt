@@ -147,6 +147,16 @@ data class MedicalHistoryEntity(
     val notes: String = ""
 )
 
+@Entity(tableName = "medication_entries")
+data class MedicationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val categoryName: String,
+    val dosageSchedule: String = "",
+    val isActive: Boolean = true,
+    val notes: String = ""
+)
+
 @Entity(tableName = "daily_health_metrics")
 data class DailyHealthMetricEntity(
     @PrimaryKey val date: LocalDate,

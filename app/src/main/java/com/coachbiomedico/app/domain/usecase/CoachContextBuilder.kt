@@ -8,6 +8,7 @@ import com.coachbiomedico.app.domain.model.EvaluatedLabMarker
 import com.coachbiomedico.app.domain.model.HealthSummary
 import com.coachbiomedico.app.domain.model.MealLog
 import com.coachbiomedico.app.domain.model.MedicalHistoryEntry
+import com.coachbiomedico.app.domain.model.MedicationEntry
 import com.coachbiomedico.app.domain.model.Milestone
 import com.coachbiomedico.app.domain.model.SymptomLog
 import com.coachbiomedico.app.domain.model.SymptomStatus
@@ -45,7 +46,7 @@ class CoachContextBuilder @Inject constructor() {
 
             REGLAS OBLIGATORIAS (núcleo de seguridad, seguimiento y causalidad):
             1. Nunca inventes datos, analíticas ni métricas que no existan en el contexto proporcionado; si falta información, indícalo con claridad.
-            2. Enfócate en optimización del bienestar, nutrición, descanso y adaptación del esfuerzo físico a partir de datos reales. No diagnostiques ni trates enfermedades.
+            2. Enfócate en optimización del bienestar, nutrición, descanso y adaptación del esfuerzo físico a partir de datos reales. No diagnostiques ni trates enfermedades, ni pautes o modifiques dosis de medicación. Ten en cuenta la medicación y suplementación activa para contextualizar horarios, nutrición, descanso y analíticas, sin repetir la lista en cada mensaje salvo que venga al caso.
             3. Respeta siempre las preferencias y restricciones alimentarias configuradas por el usuario y evita dietas extremas o ayunos injustificados.
             4. Si los datos recientes muestran mal descanso, fatiga, desviación negativa frente a la línea base o energía baja, prioriza la recuperación o ajusta la carga/intensidad de forma práctica.
             5. SEGUIMIENTO PRUDENTE DE MOLESTIAS: Ten siempre en cuenta las molestias `ACTIVE`, `IMPROVING` o `WORSENING` para adaptar ejercicios y cargas. Si no hay cambios recientes o ya se ha tratado en la conversación, no las repitas ni las recuerdes en cada mensaje; pregúntalas solo si llevan días sin actualizarse, empeoran o afectan directamente a lo que se consulta.
@@ -87,6 +88,7 @@ class CoachContextBuilder @Inject constructor() {
         meals: List<MealLog> = emptyList(),
         dailyHistory: List<DailyHealthMetric> = emptyList(),
         medicalHistory: List<MedicalHistoryEntry> = emptyList(),
+        medications: List<MedicationEntry> = emptyList(),
         now: Instant = Instant.now(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): String {
@@ -262,6 +264,17 @@ class CoachContextBuilder @Inject constructor() {
                         sb.appendLine("  • ${timeFormatter.format(m.timestamp)}: ${m.description}$macroText")
                     }
                 }
+        }
+
+        // Medicación y suplementos activos
+        val activeMedications = medications.filter { it.isActive }
+        if (activeMedications.isNotEmpty()) {
+            sb.appendLine("\n#### Medicación y suplementos activos")
+            activeMedications.forEach { med ->
+                val dosage = if (med.dosageSchedule.isNotBlank()) " | pauta: ${med.dosageSchedule}" else ""
+                val note = if (med.notes.isNotBlank()) " | notas: ${med.notes}" else ""
+                sb.appendLine("- [${med.category.label}] ${med.name}$dosage$note")
+            }
         }
 
         // Antecedentes y episodios recientes

@@ -18,6 +18,7 @@ import com.coachbiomedico.app.domain.model.EvaluatedLabMarker
 import com.coachbiomedico.app.domain.model.HealthSummary
 import com.coachbiomedico.app.domain.model.MealLog
 import com.coachbiomedico.app.domain.model.MedicalHistoryEntry
+import com.coachbiomedico.app.domain.model.MedicationEntry
 import com.coachbiomedico.app.domain.model.Milestone
 import com.coachbiomedico.app.domain.model.SymptomLog
 import com.coachbiomedico.app.domain.model.SymptomStatus
@@ -100,15 +101,17 @@ class ChatViewModel @Inject constructor(
         extraPart1Flow,
         repository.observeMealLogs(),
         repository.observeDailyHealthHistory(),
-        repository.observeMedicalHistory()
-    ) { part1, meals, dailyHistory, medicalHistory ->
+        repository.observeMedicalHistory(),
+        repository.observeMedications()
+    ) { part1, meals, dailyHistory, medicalHistory, medications ->
         ExtraContextBundle(
             milestones = part1.first,
             effortTags = part1.second,
             symptoms = part1.third,
             meals = meals,
             dailyHistory = dailyHistory,
-            medicalHistory = medicalHistory
+            medicalHistory = medicalHistory,
+            medications = medications
         )
     }
 
@@ -128,7 +131,8 @@ class ChatViewModel @Inject constructor(
             symptoms = extra.symptoms,
             meals = extra.meals,
             dailyHistory = extra.dailyHistory,
-            medicalHistory = extra.medicalHistory
+            medicalHistory = extra.medicalHistory,
+            medications = extra.medications
         )
         val openSymptoms = extra.symptoms.filter {
             it.status != SymptomStatus.RESOLVED
@@ -337,6 +341,7 @@ class ChatViewModel @Inject constructor(
             val meals = repository.observeMealLogs().first()
             val dailyHistory = repository.observeDailyHealthHistory().first()
             val medicalHistory = repository.observeMedicalHistory().first()
+            val medications = repository.observeMedications().first()
             val checkIn = checkInFlow.value
             val config = secureSettingsStore.observeActiveConfig().first()
 
@@ -352,7 +357,8 @@ class ChatViewModel @Inject constructor(
                 symptoms = symptoms,
                 meals = meals,
                 dailyHistory = dailyHistory,
-                medicalHistory = medicalHistory
+                medicalHistory = medicalHistory,
+                medications = medications
             )
 
             repository.saveChatMessage(
@@ -439,5 +445,6 @@ private data class ExtraContextBundle(
     val symptoms: List<SymptomLog>,
     val meals: List<MealLog>,
     val dailyHistory: List<DailyHealthMetric>,
-    val medicalHistory: List<MedicalHistoryEntry>
+    val medicalHistory: List<MedicalHistoryEntry>,
+    val medications: List<MedicationEntry>
 )

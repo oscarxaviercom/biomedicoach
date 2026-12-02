@@ -157,6 +157,21 @@ data class MedicalHistoryEntry(
     val notes: String = ""
 )
 
+enum class MedicationCategory(val label: String) {
+    HABITUAL("Medicación habitual"),
+    SUPPLEMENT("Suplemento"),
+    PRN("Ocasional")
+}
+
+data class MedicationEntry(
+    val id: Long = 0,
+    val name: String,
+    val category: MedicationCategory = MedicationCategory.HABITUAL,
+    val dosageSchedule: String = "",
+    val isActive: Boolean = true,
+    val notes: String = ""
+)
+
 enum class MilestoneArea(val label: String) {
     SUENO("Sueño"),
     ENTRENAMIENTO("Entrenamiento"),

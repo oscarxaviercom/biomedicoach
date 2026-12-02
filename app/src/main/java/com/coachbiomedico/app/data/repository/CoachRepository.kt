@@ -18,6 +18,8 @@ import com.coachbiomedico.app.core.database.MealLogDao
 import com.coachbiomedico.app.core.database.MealLogEntity
 import com.coachbiomedico.app.core.database.MedicalHistoryDao
 import com.coachbiomedico.app.core.database.MedicalHistoryEntity
+import com.coachbiomedico.app.core.database.MedicationDao
+import com.coachbiomedico.app.core.database.MedicationEntity
 import com.coachbiomedico.app.core.database.MilestoneDao
 import com.coachbiomedico.app.core.database.MilestoneEntity
 import com.coachbiomedico.app.core.database.SymptomLogDao
@@ -40,6 +42,8 @@ import com.coachbiomedico.app.domain.model.MealLog
 import com.coachbiomedico.app.domain.model.MedicalHistoryEntry
 import com.coachbiomedico.app.domain.model.MedicalHistoryStatus
 import com.coachbiomedico.app.domain.model.MedicalHistoryType
+import com.coachbiomedico.app.domain.model.MedicationCategory
+import com.coachbiomedico.app.domain.model.MedicationEntry
 import com.coachbiomedico.app.domain.model.Milestone
 import com.coachbiomedico.app.domain.model.MilestoneArea
 import com.coachbiomedico.app.domain.model.SymptomLog
@@ -67,6 +71,7 @@ class CoachRepository @Inject constructor(
     private val symptomLogDao: SymptomLogDao,
     private val mealLogDao: MealLogDao,
     private val medicalHistoryDao: MedicalHistoryDao,
+    private val medicationDao: MedicationDao,
     private val dailyHealthMetricDao: DailyHealthMetricDao,
     private val healthSyncDao: HealthSyncDao,
     private val evaluateLabMarkersUseCase: EvaluateLabMarkersUseCase,
@@ -371,6 +376,26 @@ class CoachRepository @Inject constructor(
         medicalHistoryDao.deleteById(id)
     }
 
+    fun observeMedications(): Flow<List<MedicationEntry>> =
+        medicationDao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    suspend fun upsertMedication(entry: MedicationEntry) {
+        medicationDao.insert(
+            MedicationEntity(
+                id = entry.id,
+                name = entry.name.trim(),
+                categoryName = entry.category.name,
+                dosageSchedule = entry.dosageSchedule.trim(),
+                isActive = entry.isActive,
+                notes = entry.notes.trim()
+            )
+        )
+    }
+
+    suspend fun deleteMedication(id: Long) {
+        medicationDao.deleteById(id)
+    }
+
     private fun buildAutoTitle(text: String): String {
         val clean = text.trim().replace("\n", " ").replace("\\s+".toRegex(), " ")
         return if (clean.length <= 36) clean else "${clean.take(33)}..."
@@ -563,5 +588,14 @@ private fun MedicalHistoryEntity.toDomain() = MedicalHistoryEntry(
     eventDate = eventDate,
     status = runCatching { MedicalHistoryStatus.valueOf(statusName) }.getOrDefault(MedicalHistoryStatus.HISTORICAL),
     impactNotes = impactNotes,
+    notes = notes
+)
+
+private fun MedicationEntity.toDomain() = MedicationEntry(
+    id = id,
+    name = name,
+    category = runCatching { MedicationCategory.valueOf(categoryName) }.getOrDefault(MedicationCategory.HABITUAL),
+    dosageSchedule = dosageSchedule,
+    isActive = isActive,
     notes = notes
 )

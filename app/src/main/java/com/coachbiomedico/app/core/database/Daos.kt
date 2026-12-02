@@ -133,6 +133,18 @@ interface MedicalHistoryDao {
 }
 
 @Dao
+interface MedicationDao {
+    @Query("SELECT * FROM medication_entries ORDER BY isActive DESC, id DESC")
+    fun observeAll(): Flow<List<MedicationEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: MedicationEntity): Long
+
+    @Query("DELETE FROM medication_entries WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}
+
+@Dao
 interface DailyHealthMetricDao {
     @Query("SELECT * FROM daily_health_metrics ORDER BY date ASC")
     fun observeAll(): Flow<List<DailyHealthMetricEntity>>

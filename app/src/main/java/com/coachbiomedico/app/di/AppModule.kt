@@ -14,6 +14,7 @@ import com.coachbiomedico.app.core.database.HealthSyncDao
 import com.coachbiomedico.app.core.database.LabMarkerDao
 import com.coachbiomedico.app.core.database.MealLogDao
 import com.coachbiomedico.app.core.database.MedicalHistoryDao
+import com.coachbiomedico.app.core.database.MedicationDao
 import com.coachbiomedico.app.core.database.MilestoneDao
 import com.coachbiomedico.app.core.database.SymptomLogDao
 import com.coachbiomedico.app.core.database.UserProfileDao
@@ -111,6 +112,23 @@ object AppModule {
         }
     }
 
+    private val MIGRATION_8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS medication_entries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    name TEXT NOT NULL,
+                    categoryName TEXT NOT NULL,
+                    dosageSchedule TEXT NOT NULL,
+                    isActive INTEGER NOT NULL,
+                    notes TEXT NOT NULL
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): CoachDatabase {
@@ -119,7 +137,7 @@ object AppModule {
             CoachDatabase::class.java,
             "coach_biomedico.db"
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
             .build()
     }
 
@@ -152,6 +170,9 @@ object AppModule {
 
     @Provides
     fun provideMedicalHistoryDao(db: CoachDatabase): MedicalHistoryDao = db.medicalHistoryDao()
+
+    @Provides
+    fun provideMedicationDao(db: CoachDatabase): MedicationDao = db.medicationDao()
 
     @Provides
     fun provideDailyHealthMetricDao(db: CoachDatabase): DailyHealthMetricDao = db.dailyHealthMetricDao()

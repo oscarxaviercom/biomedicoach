@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.MedicalInformation
+import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Sync
@@ -61,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +88,8 @@ import com.coachbiomedico.app.domain.model.EffortType
 import com.coachbiomedico.app.domain.model.MedicalHistoryEntry
 import com.coachbiomedico.app.domain.model.MedicalHistoryStatus
 import com.coachbiomedico.app.domain.model.MedicalHistoryType
+import com.coachbiomedico.app.domain.model.MedicationCategory
+import com.coachbiomedico.app.domain.model.MedicationEntry
 import com.coachbiomedico.app.domain.model.MilestoneArea
 import com.coachbiomedico.app.domain.model.SymptomLog
 import com.coachbiomedico.app.domain.model.SymptomStatus
@@ -117,6 +121,11 @@ fun HealthScreen(
     var showAddSymptomDialog by remember { mutableStateOf(false) }
     var historyToEdit by remember { mutableStateOf<MedicalHistoryEntry?>(null) }
     var showAddHistoryDialog by remember { mutableStateOf(false) }
+    var medicationToEdit by remember { mutableStateOf<MedicationEntry?>(null) }
+    var showAddMedicationDialog by remember { mutableStateOf(false) }
+    var symptomsExpanded by rememberSaveable { mutableStateOf(false) }
+    var effortExpanded by rememberSaveable { mutableStateOf(false) }
+    var mealsExpanded by rememberSaveable { mutableStateOf(false) }
 
     val mealPhotoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -342,89 +351,107 @@ fun HealthScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { symptomsExpanded = !symptomsExpanded },
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(Icons.Default.Healing, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                         Spacer(modifier = Modifier.padding(4.dp))
-                                        Text(
-                                            "Molestias y síntomas ($activeSymptomsCount activas)",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                "Molestias y síntomas ($activeSymptomsCount activas)",
+                                                style = MaterialTheme.typography.titleMedium
+                                            )
+                                            if (!symptomsExpanded && state.symptoms.isNotEmpty()) {
+                                                Text(
+                                                    "${state.symptoms.size} registradas • toca para desplegar",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
                                         TextButton(onClick = { showAddSymptomDialog = true }) {
                                             Text("+ Molestia")
                                         }
-                                    }
-                                    if (state.symptoms.isEmpty()) {
-                                        Text(
-                                            "Sin molestias registradas.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        Icon(
+                                            imageVector = if (symptomsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                            contentDescription = if (symptomsExpanded) "Comprimir" else "Desplegar"
                                         )
-                                    } else {
-                                        state.symptoms.forEachIndexed { idx, sym ->
-                                            if (idx > 0) HorizontalDivider()
-                                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Text(
-                                                            "${sym.zoneOrTitle} (${sym.intensity}/10)",
-                                                            style = MaterialTheme.typography.labelLarge
-                                                        )
-                                                        Spacer(modifier = Modifier.height(2.dp))
-                                                        SymptomStatusBadge(sym.status)
-                                                        Spacer(modifier = Modifier.height(2.dp))
-                                                        Text(
-                                                            "Inicio: ${sym.startDate} • Act.: ${sym.lastUpdatedDate}" +
-                                                                (sym.resolvedDate?.let { " • Resuelta: $it" } ?: ""),
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
-                                                        if (sym.evolutionLog.isNotBlank()) {
-                                                            Text(
-                                                                "Evolución: ${sym.evolutionLog}",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = MaterialTheme.colorScheme.primary
-                                                            )
-                                                        }
-                                                        if (sym.possibleTrigger.isNotBlank()) {
-                                                            Text("Detonante: ${sym.possibleTrigger}", style = MaterialTheme.typography.bodySmall)
-                                                        }
-                                                    }
-                                                    IconButton(onClick = {
-                                                        symptomToEdit = sym
-                                                        showAddSymptomDialog = true
-                                                    }) { Icon(Icons.Default.Edit, contentDescription = "Editar") }
-                                                    IconButton(onClick = { viewModel.deleteSymptom(sym.id) }) {
-                                                        Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar")
-                                                    }
-                                                }
-                                                if (sym.status != SymptomStatus.RESOLVED) {
-                                                    FlowRow(
-                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                        verticalArrangement = Arrangement.Center
-                                                    ) {
-                                                        OutlinedButton(
-                                                            onClick = {
-                                                                val next = (sym.intensity - 1).coerceAtLeast(0)
-                                                                val nextStatus = if (next == 0) SymptomStatus.RESOLVED else SymptomStatus.IMPROVING
-                                                                viewModel.upsertSymptom(sym.copy(intensity = next, status = nextStatus))
+                                    }
+                                    AnimatedVisibility(visible = symptomsExpanded) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            if (state.symptoms.isEmpty()) {
+                                                Text(
+                                                    "Sin molestias registradas.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            } else {
+                                                state.symptoms.forEachIndexed { idx, sym ->
+                                                    if (idx > 0) HorizontalDivider()
+                                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            Column(modifier = Modifier.weight(1f)) {
+                                                                Text(
+                                                                    "${sym.zoneOrTitle} (${sym.intensity}/10)",
+                                                                    style = MaterialTheme.typography.labelLarge
+                                                                )
+                                                                Spacer(modifier = Modifier.height(2.dp))
+                                                                SymptomStatusBadge(sym.status)
+                                                                Spacer(modifier = Modifier.height(2.dp))
+                                                                Text(
+                                                                    "Inicio: ${sym.startDate} • Act.: ${sym.lastUpdatedDate}" +
+                                                                        (sym.resolvedDate?.let { " • Resuelta: $it" } ?: ""),
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                                )
+                                                                if (sym.evolutionLog.isNotBlank()) {
+                                                                    Text(
+                                                                        "Evolución: ${sym.evolutionLog}",
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        color = MaterialTheme.colorScheme.primary
+                                                                    )
+                                                                }
+                                                                if (sym.possibleTrigger.isNotBlank()) {
+                                                                    Text("Detonante: ${sym.possibleTrigger}", style = MaterialTheme.typography.bodySmall)
+                                                                }
                                                             }
-                                                        ) { Text("−1") }
-                                                        OutlinedButton(
-                                                            enabled = sym.intensity < 10,
-                                                            onClick = {
-                                                                val next = (sym.intensity + 1).coerceAtMost(10)
-                                                                viewModel.upsertSymptom(sym.copy(intensity = next, status = SymptomStatus.WORSENING))
+                                                            IconButton(onClick = {
+                                                                symptomToEdit = sym
+                                                                showAddSymptomDialog = true
+                                                            }) { Icon(Icons.Default.Edit, contentDescription = "Editar") }
+                                                            IconButton(onClick = { viewModel.deleteSymptom(sym.id) }) {
+                                                                Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar")
                                                             }
-                                                        ) { Text("+1") }
-                                                        OutlinedButton(onClick = {
-                                                            viewModel.upsertSymptom(sym.copy(intensity = 0, status = SymptomStatus.RESOLVED))
-                                                        }) { Text("Resuelta") }
+                                                        }
+                                                        if (sym.status != SymptomStatus.RESOLVED) {
+                                                            FlowRow(
+                                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                                verticalArrangement = Arrangement.Center
+                                                            ) {
+                                                                OutlinedButton(
+                                                                    onClick = {
+                                                                        val next = (sym.intensity - 1).coerceAtLeast(0)
+                                                                        val nextStatus = if (next == 0) SymptomStatus.RESOLVED else SymptomStatus.IMPROVING
+                                                                        viewModel.upsertSymptom(sym.copy(intensity = next, status = nextStatus))
+                                                                    }
+                                                                ) { Text("−1") }
+                                                                OutlinedButton(
+                                                                    enabled = sym.intensity < 10,
+                                                                    onClick = {
+                                                                        val next = (sym.intensity + 1).coerceAtMost(10)
+                                                                        viewModel.upsertSymptom(sym.copy(intensity = next, status = SymptomStatus.WORSENING))
+                                                                    }
+                                                                ) { Text("+1") }
+                                                                OutlinedButton(onClick = {
+                                                                    viewModel.upsertSymptom(sym.copy(intensity = 0, status = SymptomStatus.RESOLVED))
+                                                                }) { Text("Resuelta") }
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -440,29 +467,52 @@ fun HealthScreen(
                                     modifier = Modifier.padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { effortExpanded = !effortExpanded },
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                         Spacer(modifier = Modifier.padding(4.dp))
-                                        Text("Esfuerzo de hoy", style = MaterialTheme.typography.titleMedium)
-                                    }
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        EffortType.entries.forEach { effortType ->
-                                            FilterChip(
-                                                selected = false,
-                                                onClick = { viewModel.addEffortTag(LocalDate.now(), effortType, "") },
-                                                label = { Text("+ ${effortType.label}") }
-                                            )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("Esfuerzo de hoy", style = MaterialTheme.typography.titleMedium)
+                                            if (!effortExpanded) {
+                                                val countText = if (state.effortTags.isEmpty()) "Sin etiquetas" else "${state.effortTags.size} etiquetas recientes"
+                                                Text(
+                                                    "$countText • toca para desplegar",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                         }
+                                        Icon(
+                                            imageVector = if (effortExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                            contentDescription = if (effortExpanded) "Comprimir" else "Desplegar"
+                                        )
                                     }
-                                    state.effortTags.take(6).forEach { tag ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text("${tag.date}: ${tag.type.label}", style = MaterialTheme.typography.bodySmall)
-                                            IconButton(onClick = { viewModel.deleteEffortTag(tag.id) }) {
-                                                Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar")
+                                    AnimatedVisibility(visible = effortExpanded) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                EffortType.entries.forEach { effortType ->
+                                                    FilterChip(
+                                                        selected = false,
+                                                        onClick = { viewModel.addEffortTag(LocalDate.now(), effortType, "") },
+                                                        label = { Text("+ ${effortType.label}") }
+                                                    )
+                                                }
+                                            }
+                                            state.effortTags.take(6).forEach { tag ->
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text("${tag.date}: ${tag.type.label}", style = MaterialTheme.typography.bodySmall)
+                                                    IconButton(onClick = { viewModel.deleteEffortTag(tag.id) }) {
+                                                        Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar")
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -480,7 +530,9 @@ fun HealthScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { mealsExpanded = !mealsExpanded },
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(Icons.Default.Restaurant, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -494,44 +546,59 @@ fun HealthScreen(
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.primary
                                                 )
+                                            } else if (!mealsExpanded) {
+                                                Text(
+                                                    "${state.meals.size} registradas • toca para desplegar",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             }
                                         }
                                         Button(
                                             enabled = !state.isAnalyzingMeal,
                                             onClick = { mealPhotoLauncher.launch("image/*") }
                                         ) { Text("Subir foto") }
+                                        Icon(
+                                            imageVector = if (mealsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                            contentDescription = if (mealsExpanded) "Comprimir" else "Desplegar",
+                                            modifier = Modifier.padding(start = 4.dp)
+                                        )
                                     }
                                     if (state.isAnalyzingMeal) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                                     state.mealError?.let {
                                         Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                     }
-                                    if (state.meals.isEmpty()) {
-                                        Text(
-                                            "Sube una foto de tu plato para estimar kcal y macros con fecha y hora.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    } else {
-                                        val mealFormatter = DateTimeFormatter.ofPattern("dd/MM HH:mm").withZone(ZoneId.systemDefault())
-                                        state.meals.take(10).forEach { meal ->
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text("${mealFormatter.format(meal.timestamp)} • ${meal.description}", style = MaterialTheme.typography.bodySmall)
-                                                    val macros = listOfNotNull(
-                                                        meal.estimatedKcal?.let { "$it kcal" },
-                                                        meal.proteinG?.let { "P ${it.toInt()}g" },
-                                                        meal.carbsG?.let { "C ${it.toInt()}g" },
-                                                        meal.fatG?.let { "G ${it.toInt()}g" }
-                                                    ).joinToString(" • ")
-                                                    if (macros.isNotEmpty()) {
-                                                        Text(macros, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    AnimatedVisibility(visible = mealsExpanded) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            if (state.meals.isEmpty()) {
+                                                Text(
+                                                    "Sube una foto de tu plato para estimar kcal y macros con fecha y hora.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            } else {
+                                                val mealFormatter = DateTimeFormatter.ofPattern("dd/MM HH:mm").withZone(ZoneId.systemDefault())
+                                                state.meals.take(10).forEach { meal ->
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text("${mealFormatter.format(meal.timestamp)} • ${meal.description}", style = MaterialTheme.typography.bodySmall)
+                                                            val macros = listOfNotNull(
+                                                                meal.estimatedKcal?.let { "$it kcal" },
+                                                                meal.proteinG?.let { "P ${it.toInt()}g" },
+                                                                meal.carbsG?.let { "C ${it.toInt()}g" },
+                                                                meal.fatG?.let { "G ${it.toInt()}g" }
+                                                            ).joinToString(" • ")
+                                                            if (macros.isNotEmpty()) {
+                                                                Text(macros, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                                            }
+                                                        }
+                                                        IconButton(onClick = { viewModel.deleteMeal(meal.id) }) {
+                                                            Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar")
+                                                        }
                                                     }
-                                                }
-                                                IconButton(onClick = { viewModel.deleteMeal(meal.id) }) {
-                                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar")
                                                 }
                                             }
                                         }
@@ -623,6 +690,104 @@ fun HealthScreen(
                                                     }
                                                 }
                                                 IconButton(onClick = { viewModel.deleteMilestone(ms.id) }) {
+                                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar")
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item {
+                            val activeMedsCount = state.medications.count { it.isActive }
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.Medication, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                        Spacer(modifier = Modifier.padding(4.dp))
+                                        Text(
+                                            "Medicación y suplementos ($activeMedsCount activos)",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TextButton(onClick = {
+                                            medicationToEdit = null
+                                            showAddMedicationDialog = true
+                                        }) { Text("+ Añadir") }
+                                    }
+                                    if (state.medications.isEmpty()) {
+                                        Text(
+                                            "Sin medicación o suplementos habituales registrados.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else {
+                                        state.medications.forEachIndexed { idx, med ->
+                                            if (idx > 0) HorizontalDivider()
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        Text(
+                                                            "[${med.category.label}] ${med.name}",
+                                                            style = MaterialTheme.typography.labelLarge
+                                                        )
+                                                        Surface(
+                                                            shape = MaterialTheme.shapes.small,
+                                                            color = if (med.isActive) {
+                                                                MaterialTheme.colorScheme.primaryContainer
+                                                            } else {
+                                                                MaterialTheme.colorScheme.surfaceVariant
+                                                            },
+                                                            modifier = Modifier.clickable {
+                                                                viewModel.upsertMedication(med.copy(isActive = !med.isActive))
+                                                            }
+                                                        ) {
+                                                            Text(
+                                                                text = if (med.isActive) "Activa" else "Pausada",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = if (med.isActive) {
+                                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                                } else {
+                                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                                },
+                                                                maxLines = 1,
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    if (med.dosageSchedule.isNotBlank()) {
+                                                        Text(
+                                                            med.dosageSchedule,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.primary
+                                                        )
+                                                    }
+                                                    if (med.notes.isNotBlank()) {
+                                                        Text(
+                                                            med.notes,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                }
+                                                IconButton(onClick = {
+                                                    medicationToEdit = med
+                                                    showAddMedicationDialog = true
+                                                }) { Icon(Icons.Default.Edit, contentDescription = "Editar") }
+                                                IconButton(onClick = { viewModel.deleteMedication(med.id) }) {
                                                     Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar")
                                                 }
                                             }
@@ -729,6 +894,21 @@ fun HealthScreen(
                 viewModel.upsertMedicalHistory(entry)
                 showAddHistoryDialog = false
                 historyToEdit = null
+            }
+        )
+    }
+
+    if (showAddMedicationDialog) {
+        AddMedicationDialog(
+            initial = medicationToEdit,
+            onDismiss = {
+                showAddMedicationDialog = false
+                medicationToEdit = null
+            },
+            onSave = { entry ->
+                viewModel.upsertMedication(entry)
+                showAddMedicationDialog = false
+                medicationToEdit = null
             }
         )
     }
@@ -1535,6 +1715,105 @@ private fun AddMedicalHistoryDialog(
                         status = selectedStatus,
                         impactNotes = impactNotes,
                         notes = initial?.notes.orEmpty()
+                    )
+                )
+            }) { Text("Guardar") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        }
+    )
+}
+
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AddMedicationDialog(
+    initial: MedicationEntry? = null,
+    onDismiss: () -> Unit,
+    onSave: (MedicationEntry) -> Unit
+) {
+    var selectedCategory by remember(initial) { mutableStateOf(initial?.category ?: MedicationCategory.HABITUAL) }
+    var name by remember(initial) { mutableStateOf(initial?.name.orEmpty()) }
+    var dosageSchedule by remember(initial) { mutableStateOf(initial?.dosageSchedule.orEmpty()) }
+    var isActive by remember(initial) { mutableStateOf(initial?.isActive ?: true) }
+    var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnClickOutside = false),
+        title = { Text(if (initial == null) "Nueva medicación o suplemento" else "Editar medicación") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Categoría", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MedicationCategory.entries.forEach { cat ->
+                        FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = { selectedCategory = cat },
+                            label = { Text(cat.label) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Nombre (ej. Magnesio bisglicinato)") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = dosageSchedule,
+                    onValueChange = { dosageSchedule = it },
+                    label = { Text("Dosis y pauta (ej. 200 mg · noche)") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text("Estado", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = isActive,
+                        onClick = { isActive = true },
+                        label = { Text("Activa") }
+                    )
+                    FilterChip(
+                        selected = !isActive,
+                        onClick = { isActive = false },
+                        label = { Text("Pausada / Finalizada") }
+                    )
+                }
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notas (ej. en ayunas, motivo)") },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                errorText?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (name.isBlank()) {
+                    errorText = "Introduce el nombre."
+                    return@TextButton
+                }
+                onSave(
+                    MedicationEntry(
+                        id = initial?.id ?: 0,
+                        name = name,
+                        category = selectedCategory,
+                        dosageSchedule = dosageSchedule,
+                        isActive = isActive,
+                        notes = notes
                     )
                 )
             }) { Text("Guardar") }

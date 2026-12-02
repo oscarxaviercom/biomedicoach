@@ -16,10 +16,11 @@ import androidx.room.TypeConverters
         SymptomLogEntity::class,
         MealLogEntity::class,
         MedicalHistoryEntity::class,
+        MedicationEntity::class,
         DailyHealthMetricEntity::class,
         HealthSyncSnapshotEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -34,6 +35,7 @@ abstract class CoachDatabase : RoomDatabase() {
     abstract fun symptomLogDao(): SymptomLogDao
     abstract fun mealLogDao(): MealLogDao
     abstract fun medicalHistoryDao(): MedicalHistoryDao
+    abstract fun medicationDao(): MedicationDao
     abstract fun dailyHealthMetricDao(): DailyHealthMetricDao
     abstract fun healthSyncDao(): HealthSyncDao
 }

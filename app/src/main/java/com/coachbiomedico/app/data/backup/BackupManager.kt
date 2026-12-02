@@ -12,6 +12,7 @@ import com.coachbiomedico.app.core.database.EffortTagEntity
 import com.coachbiomedico.app.core.database.LabMarkerEntity
 import com.coachbiomedico.app.core.database.MealLogEntity
 import com.coachbiomedico.app.core.database.MedicalHistoryEntity
+import com.coachbiomedico.app.core.database.MedicationEntity
 import com.coachbiomedico.app.core.database.MilestoneEntity
 import com.coachbiomedico.app.core.database.SymptomLogEntity
 import com.coachbiomedico.app.core.database.UserProfileEntity
@@ -43,6 +44,7 @@ data class BackupCounts(
     val chatSessions: Int,
     val chatMessages: Int,
     val medicalHistory: Int = 0,
+    val medications: Int = 0,
     val symptoms: Int = 0,
     val meals: Int = 0
 )
@@ -146,6 +148,16 @@ data class BackupMedicalHistoryDto(
 )
 
 @Serializable
+data class BackupMedicationDto(
+    val id: Long,
+    val name: String,
+    val categoryName: String,
+    val dosageSchedule: String = "",
+    val isActive: Boolean = true,
+    val notes: String = ""
+)
+
+@Serializable
 data class BackupSymptomDto(
     val id: Long,
     val zoneOrTitle: String,
@@ -173,7 +185,7 @@ data class BackupMealDto(
 
 @Serializable
 data class CoachBackupEnvelope(
-    val schemaVersion: Int = 8,
+    val schemaVersion: Int = 9,
     val exportedAt: String,
     val counts: BackupCounts,
     val profile: BackupProfileDto? = null,
@@ -185,6 +197,7 @@ data class CoachBackupEnvelope(
     val chatMessages: List<BackupChatMessageDto> = emptyList(),
     val dailyHealthMetrics: List<BackupDailyHealthDto> = emptyList(),
     val medicalHistory: List<BackupMedicalHistoryDto> = emptyList(),
+    val medications: List<BackupMedicationDto> = emptyList(),
     val symptoms: List<BackupSymptomDto> = emptyList(),
     val meals: List<BackupMealDto> = emptyList()
 )
@@ -396,6 +409,18 @@ class BackupManager @Inject constructor(
                         )
                     )
                 }
+                envelope.medications.forEach { med ->
+                    database.medicationDao().insert(
+                        MedicationEntity(
+                            id = med.id,
+                            name = med.name,
+                            categoryName = med.categoryName,
+                            dosageSchedule = med.dosageSchedule,
+                            isActive = med.isActive,
+                            notes = med.notes
+                        )
+                    )
+                }
                 envelope.symptoms.forEach { s ->
                     database.symptomLogDao().insert(
                         SymptomLogEntity(
@@ -442,11 +467,12 @@ class BackupManager @Inject constructor(
         }
         val dailyHealth = database.dailyHealthMetricDao().observeAll().first()
         val medicalHistory = database.medicalHistoryDao().observeAll().first()
+        val medications = database.medicationDao().observeAll().first()
         val symptoms = database.symptomLogDao().observeAll().first()
         val meals = database.mealLogDao().observeAll().first()
 
         return CoachBackupEnvelope(
-            schemaVersion = 8,
+            schemaVersion = 9,
             exportedAt = Instant.now().toString(),
             counts = BackupCounts(
                 labs = labs.size,
@@ -456,6 +482,7 @@ class BackupManager @Inject constructor(
                 chatSessions = sessions.size,
                 chatMessages = messages.size,
                 medicalHistory = medicalHistory.size,
+                medications = medications.size,
                 symptoms = symptoms.size,
                 meals = meals.size
             ),
@@ -554,6 +581,16 @@ class BackupManager @Inject constructor(
                     eventDate = it.eventDate?.toString(),
                     statusName = it.statusName,
                     impactNotes = it.impactNotes,
+                    notes = it.notes
+                )
+            },
+            medications = medications.map {
+                BackupMedicationDto(
+                    id = it.id,
+                    name = it.name,
+                    categoryName = it.categoryName,
+                    dosageSchedule = it.dosageSchedule,
+                    isActive = it.isActive,
                     notes = it.notes
                 )
             },

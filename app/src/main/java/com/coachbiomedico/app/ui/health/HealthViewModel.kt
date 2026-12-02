@@ -17,6 +17,7 @@ import com.coachbiomedico.app.domain.model.EffortType
 import com.coachbiomedico.app.domain.model.HealthSummary
 import com.coachbiomedico.app.domain.model.MealLog
 import com.coachbiomedico.app.domain.model.MedicalHistoryEntry
+import com.coachbiomedico.app.domain.model.MedicationEntry
 import com.coachbiomedico.app.domain.model.Milestone
 import com.coachbiomedico.app.domain.model.MilestoneArea
 import com.coachbiomedico.app.domain.model.SymptomLog
@@ -47,6 +48,7 @@ data class HealthUiState(
     val symptoms: List<SymptomLog> = emptyList(),
     val meals: List<MealLog> = emptyList(),
     val medicalHistory: List<MedicalHistoryEntry> = emptyList(),
+    val medications: List<MedicationEntry> = emptyList(),
     val pendingMealUri: Uri? = null,
     val isAnalyzingMeal: Boolean = false,
     val proposedMeal: EstimatedMealDto? = null,
@@ -81,15 +83,17 @@ class HealthViewModel @Inject constructor(
         trackingPart1Flow,
         repository.observeSymptoms(),
         repository.observeMealLogs(),
-        repository.observeMedicalHistory()
-    ) { part1, symptoms, meals, medicalHistory ->
+        repository.observeMedicalHistory(),
+        repository.observeMedications()
+    ) { part1, symptoms, meals, medicalHistory, medications ->
         HealthTrackingExtras(
             milestones = part1.first,
             effortTags = part1.second,
             dailyHistory = part1.third,
             symptoms = symptoms,
             meals = meals,
-            medicalHistory = medicalHistory
+            medicalHistory = medicalHistory,
+            medications = medications
         )
     }
 
@@ -132,6 +136,7 @@ class HealthViewModel @Inject constructor(
             symptoms = extras.symptoms,
             meals = extras.meals,
             medicalHistory = extras.medicalHistory,
+            medications = extras.medications,
             pendingMealUri = mealUi.pendingUri,
             isAnalyzingMeal = mealUi.analyzing,
             proposedMeal = mealUi.proposed,
@@ -342,6 +347,18 @@ class HealthViewModel @Inject constructor(
             repository.deleteMedicalHistory(id)
         }
     }
+
+    fun upsertMedication(entry: MedicationEntry) {
+        viewModelScope.launch {
+            repository.upsertMedication(entry)
+        }
+    }
+
+    fun deleteMedication(id: Long) {
+        viewModelScope.launch {
+            repository.deleteMedication(id)
+        }
+    }
 }
 
 private data class MealUiBundle(
@@ -357,5 +374,6 @@ private data class HealthTrackingExtras(
     val dailyHistory: List<DailyHealthMetric>,
     val symptoms: List<SymptomLog>,
     val meals: List<MealLog>,
-    val medicalHistory: List<MedicalHistoryEntry>
+    val medicalHistory: List<MedicalHistoryEntry>,
+    val medications: List<MedicationEntry>
 )
